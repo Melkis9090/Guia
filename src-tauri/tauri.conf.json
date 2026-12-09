@@ -9,5 +9,5 @@
     "windows": [{ "label": "main", "title": "Guia", "width": 1200, "height": 780, "minWidth": 800, "minHeight": 600, "theme": "dark", "backgroundColor": "#15171c" }],
     "security": { "assetProtocol": {"enable": true, "scope": []}, "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self'; worker-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost http://asset.localhost https://asset.localhost; img-src 'self' data:; media-src 'self' asset: http://asset.localhost https://asset.localhost" }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+  "bundle": { "active": false, "icon": ["icons/icon.png", "icons/icon.ico"] }
 }
