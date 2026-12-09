@@ -1,0 +1,16 @@
+# Build output
+/build/
+/dist/
+/src-tauri/target/
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local database and application data
+*.db
+*.db-shm
+*.db-wal
