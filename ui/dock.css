@@ -1,0 +1,442 @@
+/* Movable study panels. The original study view uses the same underlying controls. */
+.topbar .dock-toggle {
+  display: inline-flex;
+  width: auto;
+  gap: 6px;
+  padding-inline: 8px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.topbar .dock-toggle[aria-pressed=true] {
+  color: var(--accent-primary);
+  background: var(--accent-soft);
+}
+body > .workspace.dock-active,
+body > .workspace.dock-active:has(#pdf-panel:not([hidden])),
+body > .workspace.dock-active:has(#study-home:not([hidden])),
+body > .workspace.dock-active:has(.detail[hidden]) {
+  grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+}
+.dock-active > .main-stage { display: contents; }
+.dock-active .topbar { grid-column: 1; grid-row: 1; }
+.dock-active .main-stage > .stage-content,
+.dock-active > .side-drawer { display: none; }
+.dock-active .topbar #toggle-courses { color: var(--text-secondary); }
+.dock-workspace {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: minmax(0, var(--dock-left, 33%)) 6px minmax(0, 1fr) 6px minmax(0, var(--dock-right, 22%));
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
+.dock-column {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  gap: 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+}
+.dock-divider { position: relative; cursor: col-resize; touch-action: none; }
+.dock-divider::after {
+  content: "";
+  width: 2px;
+  border-radius: 2px;
+  position: absolute;
+  inset: 25% auto 25% 2px;
+  background: var(--border-subtle);
+}
+.dock-divider:is(:hover, :focus-visible, .is-resizing)::after { background: var(--accent-primary); }
+.dock-panel {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  overflow: visible;
+  position: relative;
+}
+.dock-panel.is-collapsed { flex: 0 0 38px; min-height: 38px; }
+.dock-panel.is-collapsed .dock-panel-header { border-bottom: 0; }
+.dock-panel-header {
+  display: flex;
+  align-items: center;
+  flex: 0 0 37px;
+  min-width: 0;
+  padding: 4px 5px;
+  gap: 5px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  border-radius: 8px 8px 0 0;
+}
+.dock-panel-header > strong {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock-panel-header > strong .icon { width: 15px; height: 15px; color: var(--text-secondary); }
+.dock-panel-controls { display: flex; align-items: center; gap: 1px; flex: none; }
+.dock-panel-header .dock-control { width: 25px; height: 26px; border-radius: 4px; }
+.dock-panel-header .dock-control .icon { width: 15px; height: 15px; }
+.dock-panel-header .dock-grip { cursor: grab; width: 21px; }
+.dock-panel-header .dock-grip:not(:disabled):active { cursor: grabbing; }
+.dock-panel.is-pinned .dock-grip { opacity: .35; cursor: default; }
+.dock-panel.is-pinned .dock-panel-controls button[aria-pressed=true] { color: var(--accent-primary); background: var(--accent-soft); }
+.dock-panel.is-pinned .dock-panel-header { border-top: 1px solid var(--accent-strong); margin-top: -1px; }
+.dock-panel-body { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; border-radius: 0 0 7px 7px; }
+.dock-menu { position: relative; }
+.dock-menu[open] > summary { color: var(--accent-primary); background: var(--accent-soft); }
+.dock-menu-options {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  z-index: 24;
+  display: grid;
+  gap: 2px;
+  width: 128px;
+  padding: 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  box-shadow: 0 5px 12px #0002;
+}
+.dock-menu-options button {
+  background: transparent;
+  border: 0;
+  color: var(--text-primary);
+  padding: 7px 9px;
+  text-align: left;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.dock-menu-options button:hover { background: var(--bg-elevated); }
+.dock-workspace.is-dragging .dock-column { border-color: var(--border-subtle); border-style: dashed; }
+.dock-workspace.is-dragging .dock-column.drop-column { border-color: var(--accent-primary); }
+.dock-panel.drag-source { opacity: .6; }
+.dock-panel.drop-before::before, .dock-panel.drop-after::after { content: ""; position: absolute; left: 3px; right: 3px; height: 3px; background: var(--accent-primary); border-radius: 3px; z-index: 30; }
+.dock-panel.drop-before::before { top: -5px; }
+.dock-panel.drop-after::after { bottom: -5px; }
+.dock-focus { display: flex; }
+.dock-focus .dock-divider, .dock-focus .dock-column:not(.focused-column), .dock-focus .dock-panel:not(.focused-panel) { display: none; }
+.dock-focus .focused-column { flex: 1; }
+
+/* Lesson browser occupies its own independently scrolling panel. */
+.dock-active .dock-workspace .dock-panel #course-browser { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; padding: 0 10px; overflow: hidden; }
+.dock-panel #course-browser .list-heading { min-height: 45px; }
+.dock-panel #lesson-list-toggle { width: auto; }
+.dock-panel #course-browser .list-heading .lesson-search { flex: 1 1 auto; min-width: 75px; margin: 0; padding: 5px 7px; }
+.dock-panel #course-browser #lesson-list-toggle > span { display: none; }
+.dock-panel #course-browser #lesson-list-toggle { flex: 0 0 auto; }
+.dock-panel #course-browser #lesson-list-toggle .icon { width: 14px; height: 14px; }
+.dock-panel #course-browser .course-switch { min-height: 40px; display: flex; flex: 0 0 auto; gap: 3px; padding: 3px 0; }
+.dock-panel #active-course-name { flex: 1; min-width: 0; }
+.dock-panel #course-browser .course-actions { flex: none; gap: 0; }
+.dock-panel #course-browser .course-actions :is(.icon-button, summary) { width: 26px; height: 28px; }
+.dock-panel #course-panel { min-height: 0; overflow: auto; }
+.dock-panel #videos { flex: 1; min-height: 0; overflow: auto; padding-bottom: 12px; }
+.dock-panel #course-browser.list-collapsed > :not(.list-heading) { display: none; }
+.dock-panel #course-browser.list-collapsed .lesson-search { display: none; }
+.dock-panel #course-browser.list-collapsed #lesson-list-toggle .icon { transform: none; }
+.dock-panel #course-browser .module-heading { font-size: 12px; color: var(--text-secondary); padding: 7px 3px; }
+.dock-panel #course-browser .video-line { border: 1px solid transparent; border-radius: 5px; min-height: 37px; padding: 1px 2px; }
+.dock-panel #course-browser .video-line:has(.item[aria-current=true]) { background: var(--accent-soft); border-color: var(--accent-strong); }
+.dock-panel #course-browser .video-line .item { min-height: 34px; font-size: 12px; font-weight: 450; }
+.dock-panel #course-browser .video-line .watch-toggle { order: -1; width: 26px; }
+
+/* Use the same video, note and PDF elements so study data is never duplicated. */
+.dock-panel #detail { flex: 1; container-type: size; min-height: 0; min-width: 0; padding: 7px; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; }
+.dock-panel #study-home { width: 100%; margin: auto 0; padding: 14px; }
+.dock-panel #detail .lesson-material-preview { display: none; }
+.dock-panel #detail .player-frame { display: grid; grid-template-rows: auto auto; flex: 0 0 auto; width: min(100%, max(0px, calc((100cqh - 85px) * 1.77778))); max-width: none; background: var(--bg-surface); border: 1px solid var(--border-subtle); box-shadow: none; border-radius: 6px; overflow: hidden; }
+.dock-panel #artplayer { width: 100%; aspect-ratio: 16/9; height: auto; min-height: 0; max-height: none; border-radius: 0; }
+.dock-panel #artplayer:fullscreen { height: 100%; }
+.dock-panel #detail .player-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 6px; padding: 5px; border-top: 1px solid var(--border-subtle); }
+.dock-panel #detail .lesson-actions, .dock-panel #detail .lesson-navigation { display: flex; gap: 2px; padding: 0; border: 0; }
+.dock-panel #detail .player-actions .icon-button { width: 26px; height: 27px; }
+.dock-panel #detail .lesson-step span { display: none; }
+.dock-panel #detail #next { background: var(--accent-soft); color: var(--accent-primary); }
+.dock-panel #detail .auto-next { margin: 0; font-size: 10px; white-space: nowrap; }
+.dock-panel #notes-panel { flex: 1; min-height: 0; padding: 0; }
+.dock-panel #notes-panel .lesson-notes { padding: 6px 8px; min-height: 38px; justify-content: flex-end; }
+.dock-panel #notes-panel .note-heading { display: none; }
+.dock-panel #notes-panel .note-actions { width: 100%; }
+.dock-panel #notes-panel #timestamp { margin-right: auto; }
+.dock-panel #notes-panel .editor { padding: 0 8px 8px; }
+.dock-panel #notes-panel .markdown-tools { height: 31px; }
+.dock-panel #notes-panel .markdown-tools button { width: 24px; height: 24px; }
+.dock-panel #notes-panel #notes { font-size: 12px; line-height: 1.6; padding: 10px; }
+
+.dock-panel #pdf-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; padding: 6px 8px 8px; margin: 0; background: var(--bg-surface); border: 0; overflow: hidden; }
+.dock-panel #pdf-panel .pdf-heading { flex: 0 0 auto; padding: 2px 0; gap: 5px; }
+.dock-panel #pdf-panel .pdf-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; }
+.dock-panel #pdf-panel .pdf-floating { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 4px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--bg-elevated); margin: 3px auto 7px; padding: 2px; }
+.dock-panel #pdf-panel .pdf-toolbar { margin: 0; gap: 2px; flex-wrap: nowrap; justify-content: center; }
+.dock-panel #pdf-panel .pdf-toolbar .icon-button { width: 24px; height: 25px; }
+.dock-panel #pdf-panel .pdf-toolbar .icon { width: 15px; height: 15px; }
+.dock-panel #pdf-panel #pdf-page { width: 32px; text-align: center; }
+.dock-panel #pdf-panel .pdf-scroll { flex: 1; min-height: 0; }
+.dock-panel #pdf-panel .pdf-sheet { margin: 3px auto; }
+.dock-panel #materials-dialog { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.dock-panel #materials-dialog .dialog-head { display: none; }
+.dock-panel #materials-dialog .materials-body { padding: 10px; min-height: 0; flex: 1; }
+.dock-panel #materials-dialog .materials-actions { flex-wrap: wrap; gap: 5px; }
+.dock-panel #materials-dialog .materials-actions select { flex: 1 1 100%; font-size: 12px; border: 1px solid var(--border-subtle); border-radius: 5px; }
+.dock-panel #materials-dialog .materials-actions .action { flex: 1 1 auto; font-size: 11px; border-radius: 5px; }
+.dock-panel #materials-dialog #materials-list { min-height: 0; overflow: auto; }
+.dock-panel #materials-dialog .material-row { gap: 3px; }
+.dock-panel #materials-dialog .material-row .item { font-size: 12px; min-width: 0; }
+.dock-panel #materials-dialog .material-row .icon-button { width: 24px; }
+@media (max-width: 1000px) {
+  .dock-workspace { padding: 5px; }
+  .dock-column { gap: 5px; }
+  .dock-panel-header > strong { gap: 4px; }
+  .dock-panel-header > strong .icon { display: none; }
+  .dock-panel-header .dock-control { width: 22px; }
+  .dock-panel-header .dock-grip { width: 18px; }
+  .topbar .dock-toggle span { display: none; }
+}
+
+.dock-panel-header {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.dock-panel-header:active { cursor: grabbing; }
+.dock-panel.is-pinned .dock-panel-header { cursor: pointer; }
+.dock-panel-header .dock-panel-controls { cursor: default; touch-action: auto; }
+.dock-panel-header .dock-panel-controls button, .dock-panel-header .dock-panel-controls summary { cursor: pointer; }
+.dock-panel.is-collapsed .dock-panel-header:hover { background: var(--bg-elevated); }
+.dock-drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border-radius: 6px;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-primary);
+  box-shadow: 0 4px 12px #0004;
+  font-weight: 600;
+  font-size: 13px;
+}
+.dock-drag-ghost .icon { color: var(--accent-primary); width: 17px; height: 17px; }
+
+/* Free canvas: independent coordinates, dimensions and stacking for every panel. */
+.dock-workspace.free-layout {
+  display: block;
+  position: relative;
+  padding: 8px;
+}
+.dock-workspace.free-layout > :is(.dock-column, .dock-divider) { display: none; }
+.free-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+.free-canvas .dock-panel {
+  position: absolute;
+  flex: none;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: 7px;
+}
+.free-canvas .dock-panel.is-collapsed { height: 38px; }
+.free-canvas .dock-panel.free-moving,
+.free-canvas .dock-panel.free-resizing { box-shadow: 0 0 0 1px var(--accent-primary); }
+.free-canvas .dock-panel.free-moving .dock-panel-header { cursor: grabbing; }
+.free-resize { display: none; }
+.free-canvas .dock-panel:not(.is-collapsed):not(.is-pinned) > .free-resize:not([hidden]) {
+  display: block;
+  position: absolute;
+  z-index: 25;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  touch-action: none;
+  border-radius: 3px;
+}
+.free-resize-right { right: 0; top: 39px; bottom: 11px; width: 7px; cursor: ew-resize; }
+.free-resize-bottom { bottom: 0; left: 7px; right: 12px; height: 7px; cursor: ns-resize; }
+.free-resize-corner { right: 0; bottom: 0; width: 15px; height: 15px; cursor: nwse-resize; }
+.free-resize-corner::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-secondary);
+  border-bottom: 2px solid var(--text-secondary);
+  border-radius: 0 0 2px 0;
+}
+.free-resize:hover, .free-resize:focus-visible { background: var(--accent-soft) !important; }
+.free-resize:hover::after { border-color: var(--accent-primary); }
+.dock-workspace:not(.free-layout) .free-only { display: none; }
+.dock-top-menu .dock-menu-options { width: 158px; }
+.dock-top-menu .dock-menu-options button { display: flex; align-items: center; gap: 7px; }
+.dock-top-menu { z-index: 32; }
+.free-layout.dock-focus .dock-panel:not(.focused-panel) { display: none; }
+.free-layout.dock-focus .dock-panel.focused-panel { inset: 0 !important; width: 100% !important; height: 100% !important; }
+.free-layout.dock-focus .free-resize { display: none !important; }
+
+/* The video uses the entire card instead of being centered in unused space. */
+.free-canvas .dock-panel[data-dock-id="video"] #detail { padding: 0; align-items: stretch; justify-content: stretch; container-type: inline-size; }
+.free-canvas .dock-panel[data-dock-id="video"] #detail .player-frame {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+.free-canvas #player-screen { min-height: 0; width: 100%; height: 100%; overflow: hidden; background: #090b0e; }
+.free-canvas #artplayer { width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; max-height: none; }
+.free-canvas #artplayer #player { width: 100%; height: 100%; object-fit: contain; }
+.free-canvas .dock-panel[data-dock-id="video"] #detail .player-actions { flex: 0 0 auto; min-height: 39px; }
+.dock-panel .lesson-search { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border-subtle); border-radius: 5px; }
+.dock-panel .lesson-search span { display: flex; flex: none; }
+.dock-panel .lesson-search input { flex: 1; min-width: 0; }
+
+/* Keep card menus above the media controls, even when Artplayer uses overlays. */
+.dock-panel-header { position: relative; z-index: 30; }
+.dock-panel-body { position: relative; z-index: 0; isolation: isolate; }
+
+/* One compact layout menu replaces the separate workspace controls. */
+.topbar { position: relative; z-index: 32; gap: 9px; }
+.layout-menu { position: relative; flex: 0 0 auto; }
+.layout-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.layout-menu-trigger > .icon { width: 16px; height: 16px; }
+.layout-menu-arrow .icon { width: 12px; height: 12px; transform: rotate(90deg); }
+.layout-menu[open] .layout-menu-trigger, .layout-menu-trigger:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.layout-menu-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 7px);
+  z-index: 40;
+  width: 218px;
+  padding: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  box-shadow: 0 7px 20px #0003;
+}
+.layout-menu-modes, .layout-panel-options { display: grid; gap: 2px; }
+.layout-menu-popover button {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+.layout-menu-popover button .icon { width: 15px; height: 15px; color: var(--text-secondary); }
+.layout-menu-popover button:hover { background: var(--bg-elevated); }
+.layout-menu-popover .layout-choice[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-primary); }
+.layout-menu-popover .layout-choice[aria-pressed=true] .icon { color: var(--accent-primary); }
+.layout-choice[aria-pressed=true]::after { content: "✓"; margin-left: auto; font-size: 13px; }
+.layout-panel-group { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--border-subtle); }
+.layout-menu-label { display: block; padding: 2px 8px 4px; color: var(--text-secondary); font-size: 11px; }
+.layout-menu-popover .layout-reset { border-top: 1px solid var(--border-subtle); margin-top: 7px; padding-top: 8px; border-radius: 0 0 4px 4px; color: var(--text-secondary); }
+@media (max-width: 850px) {
+  .topbar { gap: 6px; }
+  .layout-menu-trigger { padding-inline: 6px; }
+  .layout-menu-trigger > span:not(.layout-menu-arrow) { display: none; }
+}
+
+/* All cards use the same unobtrusive drag surface and eight resize handles. */
+.free-canvas .dock-panel-header { border-bottom: 0; border-top: 0; margin-top: 0; padding-block: 2px; flex-basis: 34px; }
+.free-canvas .dock-panel.is-pinned .dock-panel-header { border: 0; margin: 0; }
+.free-canvas .dock-panel.is-pinned .dock-grip { visibility: hidden; }
+.free-canvas .dock-panel-header > strong { font-size: 13px; }
+.free-canvas .dock-panel-header .dock-control { width: 24px; }
+.free-canvas .dock-panel.is-pinned { box-shadow: none; }
+.free-canvas .dock-panel:not(.is-pinned) > .free-resize:not([hidden]) { z-index: 35; }
+.free-resize-top { top: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.free-resize-right { right: 0; top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.free-resize-bottom { bottom: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.free-resize-left { left: 0; top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.free-resize-top-left, .free-resize-top-right, .free-resize-bottom-left, .free-resize-bottom-right { width: 13px; height: 13px; }
+.free-resize-top-left { top: 0; left: 0; cursor: nwse-resize; }
+.free-resize-top-right { top: 0; right: 0; cursor: nesw-resize; }
+.free-resize-bottom-left { bottom: 0; left: 0; cursor: nesw-resize; }
+.free-resize-bottom-right { bottom: 0; right: 0; cursor: nwse-resize; }
+.free-resize-bottom-right::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 6px; height: 6px; border-right: 1px solid var(--text-secondary); border-bottom: 1px solid var(--text-secondary); }
+.dock-panel .dashboard-card { border: 0; border-radius: 0; padding: 7px 9px; flex: 1; height: 100%; min-height: 0; overflow: auto; }
+.dock-panel .dashboard-card > header { display: none; }
+.dock-panel #dashboard-week-list { grid-template-rows: repeat(7, minmax(30px, 1fr)); flex: 1; }
+.dock-panel #dashboard-month-grid { grid-auto-rows: minmax(23px,1fr); flex: 1; }
+.dock-panel #dashboard-summary-card { justify-content: center; }
+.dock-panel #dashboard-summary-card .summary-metrics { padding: 0; }
+.dock-panel .dashboard-card #calendar-dialog.calendar-inline[open] { flex: 1; height: auto; }
+.dock-panel .dashboard-card:has(#calendar-dialog[open]) { height: 100%; }
+.dock-active .topbar { border-bottom: 0; }
+.layout-panel-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.layout-menu-popover { width: 280px; max-height: calc(100vh - 65px); overflow: auto; }
+.layout-panel-options .layout-choice { padding: 5px; font-size: 11px; gap: 5px; }
+.free-canvas .dock-panel[data-dock-id="video"] #study-home { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; padding: 0; margin: 0; }
+.free-canvas .dock-panel[data-dock-id="video"] #study-home .empty-video { display: grid; flex: 1; width: 100%; min-height: 0; aspect-ratio: auto; max-height: none; margin: 0; border-radius: 0; }
+.free-canvas .dock-panel[data-dock-id="video"] #study-home-hint { display: none; }
+.free-canvas .dock-panel[data-dock-id="video"] .recent-actions:has(button:not([hidden])) { padding: 4px; flex: none; }
+
+/* Flat layout menu with an explicit active check rather than filled choices. */
+.layout-menu-trigger { background: transparent; border-color: transparent; border-radius: 4px; }
+.layout-menu-popover {
+  width: 178px; border-radius: 5px; padding: 5px; box-shadow: 0 3px 9px #0001;
+  top: calc(100% + 5px);
+}
+.layout-menu-popover:has(#dock-card-menu:not([hidden])) { width: 268px; }
+.layout-menu-popover button { min-height: 30px; border-radius: 3px; font-weight: 400; }
+.layout-menu-popover .layout-choice[aria-pressed=true] { background: transparent; color: var(--accent-primary); }
+.layout-menu-popover .layout-choice[aria-pressed=true]:hover { background: var(--bg-elevated); color: var(--accent-primary); }
+.layout-menu-popover .layout-choice[aria-pressed=true]::after { font-size: 12px; }
+.layout-menu-popover .layout-reset { margin-top: 4px; padding-top: 6px; }

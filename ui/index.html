@@ -3,120 +3,141 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Guia</title>
+  <title>Guia Pro</title>
   <link rel="stylesheet" id="artplayer-style" href="vendor/artplayer.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dock.css">
+  <link rel="stylesheet" href="dashboard.css">
   <script defer src="vendor/artplayer.js"></script>
   <script defer src="artplayer-setup.js"></script>
   <script defer src="app.js"></script>
   <script defer src="study.js"></script>
   <script defer src="course.js"></script>
+  <script defer src="dock.js"></script>
+  <script defer src="dashboard.js"></script>
+  <script defer src="language.js"></script>
+  <script defer src="notes-library.js"></script>
   <script type="module" src="pdf-reader.mjs"></script>
 </head>
 <body>
-  <aside class="action-rail" aria-label="Ações do Guia">
-    <div class="rail-group" role="group" aria-label="Início e retomada">
-      <button id="home" class="icon-button" data-icon="home" aria-label="Início" title="Início"></button>
-      <button id="continue" class="icon-button" data-icon="play" aria-label="Continuar estudando" title="Continuar estudando"></button>
+  <aside class="action-rail nav-rail" aria-label="Ações do Guia">
+    
+    <div class="rail-group rail-study" role="group" aria-label="Biblioteca e estudo">
+      <button id="home" class="icon-button" data-icon="home" data-nav-label="Início" aria-label="Início"><span>Início</span></button>
+      <button id="nav-library" class="icon-button" data-icon="library" data-nav-label="Aulas" aria-label="Aulas"><span>Aulas <small id="lesson-tab-count"></small></span></button>
+      <button id="continue" class="icon-button" data-icon="play" data-nav-label="Continuar estudando" aria-label="Continuar estudando"><span>Continuar</span></button>
     </div>
-    <div class="rail-group" role="group" aria-label="Importação e exportação">
-      <button id="add" class="icon-button" aria-label="Adicionar pasta" title="Importar pasta de vídeos" data-icon="add-folder" disabled></button>
-      <button id="export" class="icon-button" data-icon="export" aria-label="Exportar anotações em Markdown" title="Exportar anotações em Markdown"></button>
+    <div class="rail-group rail-planning" role="group" aria-label="Planejamento e revisão">
+      <button id="reviews" class="icon-button study-route" aria-pressed="false" data-icon="review" data-nav-label="Revisões" aria-label="Revisões"><span>Revisões <small id="review-count"></small></span></button>
+      <button id="chronogram" class="icon-button study-route" aria-pressed="false" data-icon="schedule" data-nav-label="Cronograma" aria-label="Cronograma"><span>Cronograma</span></button>
+      <button id="calendar" class="icon-button study-route" aria-pressed="false" data-icon="calendar" data-nav-label="Calendário" aria-label="Calendário"><span>Calendário</span></button>
     </div>
-    <div class="rail-group" role="group" aria-label="Planejamento e histórico">
-      <button id="chronogram" class="icon-button study-route" aria-pressed="false" data-icon="calendar-checklist" aria-label="Cronograma" title="Cronograma"></button>
-      <button id="calendar" class="icon-button study-route" aria-pressed="false" data-icon="calendar" aria-label="Calendário" title="Calendário"></button>
-      <button id="reviews" class="icon-button" data-icon="review" title="Fila de revisão" aria-label="Fila de revisão"></button>
+    <div class="rail-group rail-extra">
+      <button id="nav-materials" class="icon-button" data-icon="folder" data-nav-label="Materiais" aria-label="Materiais"><span>Materiais <small id="material-tab-count"></small></span></button>
+      <button id="nav-notes" class="icon-button" data-icon="edit" data-nav-label="Anotações" aria-label="Anotações"><span>Anotações</span></button>
+    </div>
+    <div class="rail-bottom">
+
+      
+
+      <button id="appearance-open" class="icon-button" data-icon="settings-gear" data-nav-label="Configurações" aria-label="Configurações"></button>
+
     </div>
   </aside>
-  <main class="workspace">
-    <section class="browser" id="course-browser" aria-label="Vídeos">
-      <div class="course-switch">
-        <button id="active-course-name" type="button" aria-expanded="false" aria-controls="course-panel" title="Escolher pasta">
-          <span data-icon="folder" aria-hidden="true"></span>
-          <span id="active-course-label">Escolher pasta</span>
-          <span class="course-trigger-arrow" data-icon="chevron" aria-hidden="true"></span>
-        </button>
-        <strong id="percent" title="Progresso do curso">0%</strong>
-        <div class="course-actions" role="group" aria-label="Ações da pasta">
-          <button id="hide-watched" type="button" class="icon-button" data-icon="hide-watched" aria-pressed="false" aria-label="Ocultar aulas vistas" title="Ocultar aulas vistas"></button>
-          <details id="sort-menu">
-            <summary class="icon-button" data-icon="sort" aria-label="Ordenar vídeos" title="Ordenar vídeos"></summary>
-            <div class="menu">
-              <label><input type="radio" name="sort" value="name" checked> Nome (A–Z)</label>
-              <label><input type="radio" name="sort" value="name-desc"> Nome (Z–A)</label>
-              <label><input type="radio" name="sort" value="oldest"> Mais antigos primeiro</label>
-              <label><input type="radio" name="sort" value="newest"> Mais recentes primeiro</label>
+  <main class="workspace" data-tab="notes">
+    <section class="main-stage">
+      <header class="topbar" data-tauri-drag-region>
+
+        <div class="global-search"><span data-icon="search"></span><input id="global-search" type="search" placeholder="Buscar vídeos e anotações..." aria-label="Buscar vídeos e anotações" autocomplete="off"><div id="global-results" hidden></div></div><details id="layout-menu" class="layout-menu">
+            <summary class="icon-button layout-menu-trigger" data-icon="simple-layout" aria-label="Layout" title="Layout"></summary>
+            <div class="layout-menu-popover">
+              <div class="layout-menu-modes" role="group" aria-label="Escolher layout">
+                <button id="dock-toggle" class="layout-choice" data-icon="course-sidebar" type="button" aria-pressed="true">Padrão</button>
+                <button id="dock-mode" class="layout-choice" data-icon="fullscreen" type="button" aria-pressed="false">Modo livre</button>
+              </div>
+              <section id="dock-card-menu" class="layout-panel-group" hidden>
+                <span class="layout-menu-label">Painéis visíveis</span>
+                <div id="dock-card-options" class="layout-panel-options"></div>
+                <button id="dock-clear" class="layout-choice" data-icon="close" type="button">Ocultar todos</button>
+                <button id="dock-reset" class="layout-choice layout-reset" data-icon="restore" type="button" title="Restaurar organização dos painéis">Restaurar organização</button>
+              </section>
             </div>
           </details>
-          <details id="library-menu">
-          <summary class="icon-button" data-icon="more" aria-label="Opções da pasta" title="Opções da pasta"></summary>
-          <div class="menu files-menu">
-            <button id="refresh" class="icon-button" aria-label="Atualizar pasta" title="Atualizar pasta" data-icon="refresh" disabled>Atualizar pasta</button>
-            <button id="rename-folder" class="icon-button" data-icon="edit" title="Renomear pasta do curso" disabled>Renomear pasta</button>
-            <button id="rename-video" class="icon-button" data-icon="edit" title="Renomear vídeo atual" disabled>Renomear vídeo</button>
-            <button id="remove" class="icon-button" aria-label="Remover pasta da biblioteca" title="Remover pasta da biblioteca" data-icon="remove" disabled>Remover da biblioteca</button>
-          </div>
-          </details>
+        
+        
+        <div class="breadcrumb"><span id="breadcrumb-course">Guia</span><span class="breadcrumb-separator">/</span>        <strong id="file-name"></strong>
+</div>    <div class="progress" aria-label="Progresso da seleção">
+      <div class="progress-label"><span id="count" aria-label="Vídeos vistos">0 / 0</span><span aria-hidden="true"> • </span><strong id="percent" title="Progresso do curso">0%</strong></div>
+      <progress id="meter" max="1" value="0" aria-label="Progresso"></progress>
+    </div>
+
+<div id="window-drag" class="window-drag" data-tauri-drag-region title="Arrastar janela"></div>
+        <div class="window-controls" aria-label="Controles da janela">
+          <button id="window-minimize" type="button" data-icon="minus" aria-label="Minimizar"></button>
+          <button id="window-maximize" type="button" data-icon="window" aria-label="Maximizar ou restaurar"></button>
+          <button id="window-close" type="button" data-icon="close" aria-label="Fechar janela"></button>
         </div>
-      </div>
-      <section id="course-panel" aria-label="Pastas" hidden>
-        <p id="folders-empty" hidden>Use o ícone de pasta com + para adicionar vídeos.</p>
-        <nav id="folders" aria-label="Pastas e módulos"></nav>
-      </section>
-      <div id="videos" class="videos"></div>
-      <div id="empty" class="empty">
-        <p id="all-watched" hidden>Todas as aulas foram vistas.</p>
-        <span id="empty-icon" data-icon="search" aria-label="Nenhum vídeo encontrado" role="img" hidden></span>
-      </div>
-    </section>
+</header>
+      <div class="study-dashboard">
+        <section id="dashboard-chronogram-card" class="dashboard-card dashboard-week" aria-label="Cronograma">
+          <header><span data-icon="calendar-checklist"></span><h2>Cronograma</h2><button id="dashboard-add-task" type="button" class="icon-button" data-icon="plus" title="Adicionar tarefa" aria-label="Adicionar tarefa"></button></header>
+          <div class="dashboard-period"><button id="week-prev" class="icon-button" data-icon="chevron-left" aria-label="Semana anterior"></button><strong id="dashboard-week-label"></strong><button id="week-next" class="icon-button" data-icon="chevron" aria-label="Próxima semana"></button></div>
+          <div id="dashboard-week-list"></div>
+        </section>
+        <section class="dashboard-card dashboard-video" aria-label="Vídeo">
+          <header><span data-icon="play"></span><h2>Vídeo</h2><span id="dashboard-video-name"></span><button id="dashboard-focus" hidden class="top-action" data-icon="fullscreen" type="button" aria-pressed="false" title="Modo foco">Foco</button></header>
+      <div class="stage-content">
     <section id="study-home" aria-label="Início">
-      <p id="study-home-hint"></p>
-      <div class="recent-actions">
-        <button id="resume-lesson" type="button" class="item" data-icon="play" hidden><span></span></button>
-        <button id="resume-pdf" type="button" class="item" data-icon="note" hidden><span></span></button>
+      <div class="home-content">
+        <div class="home-intro">
+          <h1>Seus estudos</h1>
+          <p id="study-home-hint"></p>
+          <div class="home-actions">
+            <button id="empty-video-play" type="button" class="action home-primary" data-icon="library">Escolher aula</button>
+            <button id="home-add-folder" type="button" class="home-secondary" data-icon="add-folder">Adicionar pasta</button>
+          </div>
+        </div>
+        <div class="recent-actions" aria-label="Continuar estudando">
+          <h2>Continue de onde parou</h2>
+          <button id="resume-lesson" type="button" class="item" data-icon="play" hidden><span></span></button>
+          <button id="resume-pdf" type="button" class="item" data-icon="note" hidden><span></span></button>
+        </div>
       </div>
     </section>
     <section id="detail" class="detail" aria-label="Detalhes do vídeo" hidden>
-      <header class="panel-bar detail-bar">
-        <span data-icon="play" aria-hidden="true"></span>
-        <strong id="file-name"></strong>
-        <div class="lesson-controls">
+      <div class="player-frame">
+        <div class="screen" id="player-screen">
+          <div id="artplayer" aria-label="Reprodutor de vídeo"></div>
+          <p id="player-error" role="status" hidden>Este vídeo não pôde ser reproduzido aqui. Use o player externo no menu de opções.</p>
+          <aside id="fullscreen-notes-host" hidden aria-label="Anotações em tela cheia">
+            <header><span data-icon="edit"></span><strong>Anotações</strong><button id="fullscreen-notes-close" class="icon-button" data-icon="close" aria-label="Recolher anotações" title="Recolher anotações"></button></header>
+          </aside>
+        </div>
+        <div class="player-actions" role="group" aria-label="Controles da aula">
           <div class="lesson-navigation" role="group" aria-label="Navegar pelas aulas">
-            <button id="previous" class="icon-button" data-icon="previous" aria-label="Vídeo anterior" title="Vídeo anterior"></button>
-            <button id="next" class="icon-button" data-icon="next" aria-label="Próximo vídeo" title="Próximo vídeo"></button>
+            <button id="previous" class="icon-button lesson-step" data-icon="previous" aria-label="Vídeo anterior" title="Vídeo anterior"><span>Anterior</span></button>
+            <button id="next" class="icon-button lesson-step" data-icon="next" aria-label="Próximo vídeo" title="Próximo vídeo"><span>Próxima</span></button>
           </div>
           <div class="lesson-actions" role="group" aria-label="Ações da aula">
-            <button id="play" class="icon-button" data-icon="external" aria-label="Abrir no player externo" title="Abrir no player externo"></button>
-            <button id="materials" class="icon-button" data-icon="note" title="Materiais da aula: PDFs e arquivos" aria-label="Materiais da aula"></button>
-            <button id="queue-lesson" class="icon-button" data-icon="review" title="Adicionar aula à revisão" aria-label="Adicionar aula à revisão"></button>
-            <button id="reveal" class="icon-button" data-icon="folder" aria-label="Abrir pasta do vídeo" title="Abrir pasta do vídeo"></button>
+            <button id="materials" hidden class="icon-button" data-icon="note" aria-label="Materiais da aula"></button>
             <button id="watch" class="icon-button watch-toggle" data-icon="pending-square" aria-label="Marcar como visto" title="Marcar como visto" aria-pressed="false"></button>
+            <button id="rename-video" class="icon-button" data-icon="edit" title="Renomear vídeo atual" hidden></button>
+            <button id="queue-lesson" class="icon-button review-quick" type="button" data-icon="review" title="Marcar este trecho para revisão" aria-label="Marcar este trecho para revisão"><span>Revisar trecho</span></button>
+            <details id="lesson-more" class="lesson-more">
+              <summary class="icon-button" data-icon="more" aria-label="Mais ações da aula" title="Mais ações da aula"></summary>
+              <div class="lesson-more-menu">
+                <button id="reveal" type="button" data-icon="folder">Abrir pasta do vídeo</button>
+                <button id="play" type="button" data-icon="external">Player externo</button>
+                <label class="auto-next" title="Reproduzir a próxima aula automaticamente"><input id="auto-next" type="checkbox"><span class="auto-next-label">Próximo automático</span></label>
+              </div>
+            </details>
           </div>
-          <button id="toggle-courses" class="icon-button" type="button" data-icon="course-sidebar" aria-controls="course-browser" aria-expanded="true" aria-label="Recolher cursos" title="Recolher cursos"></button>
-        </div>
-      </header>
-      <div class="screen" id="player-screen">
-        <div id="artplayer" aria-label="Reprodutor de vídeo"></div>
-        <p id="player-error" role="status" hidden>Este vídeo não pôde ser reproduzido aqui. Use o player externo no ícone acima.</p>
-      </div>
-      <label class="auto-next">
-        <input id="auto-next" type="checkbox">
-        Próximo vídeo automaticamente
-      </label>
-      <div class="lesson-notes">
-        <label for="notes">Anotações</label>
-        <div class="note-actions">
-          <button id="notes-expand" class="icon-button" data-icon="fullscreen" title="Ampliar anotações" aria-label="Ampliar anotações" aria-pressed="false"></button>
-        <button id="timestamp" class="icon-button" data-icon="clock" title="Adicionar anotação neste ponto do vídeo" aria-label="Adicionar anotação neste ponto do vídeo" disabled></button>
         </div>
       </div>
-      <div class="editor">
-        <div class="note-content">
-          <div id="markers" aria-label="Trechos anotados" hidden></div>
-          <textarea id="notes" spellcheck="true" aria-label="Anotações" placeholder="Escreva suas anotações desta aula…"></textarea>
-        </div>
-      </div>
+      <section id="lesson-material-preview" class="lesson-material-preview" hidden aria-label="Materiais da aula">
+        <div class="material-preview-heading"><span data-icon="note"></span><strong>Materiais da aula</strong><button id="material-preview-manage" class="icon-button" data-icon="more" title="Gerenciar materiais" aria-label="Gerenciar materiais"></button></div>
+        <div id="material-preview-list"></div>
+      </section>
     </section>
     <section id="pdf-panel" aria-label="Leitor de PDF" hidden>
       <header class="pdf-heading">
@@ -124,7 +145,7 @@
         <strong id="pdf-title"></strong>
         <button id="pdf-close" class="icon-button" data-icon="close" title="Fechar PDF" aria-label="Fechar PDF"></button>
       </header>
-      <div class="pdf-toolbar" aria-label="Navegação do PDF">
+      <div class="pdf-floating"><div class="pdf-toolbar" aria-label="Navegação do PDF">
         <button id="pdf-prev" class="icon-button" data-icon="previous" title="Página anterior" aria-label="Página anterior"></button>
         <input id="pdf-page" type="number" min="1" value="1" aria-label="Página do PDF">
         <span id="pdf-total"></span>
@@ -139,6 +160,7 @@
         <button class="icon-button" data-pdf-tool="pen" data-icon="edit" aria-label="Desenhar" title="Desenhar" aria-pressed="false"></button>
         <button class="icon-button" data-pdf-tool="note" data-icon="note" aria-label="Nota" title="Nota" aria-pressed="false"></button>
         <button id="pdf-undo" class="icon-button" data-icon="undo" title="Desfazer última marcação" aria-label="Desfazer última marcação"></button>
+      </div>
       </div>
       <p id="pdf-status" role="status" hidden></p>
       <div id="pdf-scroll" class="pdf-scroll">
@@ -159,14 +181,139 @@
   </section>
       <ul id="pdf-notes" aria-label="Notas desta página"></ul>
     </section>
+      </div>
+        </section>
+        <div id="dashboard-right-panels" class="dashboard-right">
+          <section id="dashboard-calendar-card" class="dashboard-card dashboard-month" aria-label="Calendário">
+            <header><span data-icon="calendar"></span><h2>Calendário</h2></header>
+            <div class="dashboard-period"><button id="dash-month-prev" class="icon-button" data-icon="chevron-left" aria-label="Mês anterior"></button><strong id="dashboard-month-label"></strong><button id="dash-month-next" class="icon-button" data-icon="chevron" aria-label="Próximo mês"></button></div>
+            <div id="dashboard-month-grid"></div>
+          </section>
+          <section id="dashboard-summary-card" class="dashboard-card dashboard-summary">
+            <header><span data-icon="bars"></span><h2>Resumo de estudo</h2><button id="dashboard-summary-open" class="icon-button" data-icon="chevron" aria-label="Ver progresso"></button></header>
+            <div class="summary-metrics">
+              <div><span data-icon="clock"></span><div><strong id="dash-today">0 s</strong><small>Hoje</small></div></div>
+              <div><span data-icon="calendar"></span><div><strong id="dash-week">0 s</strong><small>Na semana</small></div></div>
+              <div><span data-icon="library"></span><div><strong id="dash-days">0/7</strong><small>Dias com estudo</small></div></div>
+            </div>
+          </section>
+        </div>
+    <aside class="side-drawer" id="side-drawer" aria-label="Painel de estudo">
+      <header class="context-header"><span id="context-icon" data-icon="library"></span><strong id="context-title">Aulas</strong><button id="drawer-close" class="icon-button" data-icon="close" aria-label="Fechar painel" title="Fechar painel"></button></header>
+    <section class="browser list-collapsed" id="course-browser" role="region" hidden aria-label="Vídeos">
+      <div class="list-heading">
+        <button id="lesson-list-toggle" class="icon-button" data-icon="chevron" aria-expanded="false" aria-controls="videos" title="Mostrar lista de aulas" aria-label="Mostrar lista de aulas">
+          <span>Lista de aulas</span><small id="lesson-list-position"></small>
+        </button>
+        <div class="lesson-search" hidden><span data-icon="search"></span><input id="lesson-search" type="search" placeholder="Filtrar aulas..." aria-label="Filtrar aulas"></div>
+        <div class="lesson-filters" hidden role="group" aria-label="Filtros de aulas">
+          <button id="hide-watched" type="button" class="icon-button" data-icon="hide-watched" aria-pressed="false" aria-label="Ocultar aulas vistas" title="Ocultar aulas vistas"></button>
+          <details id="sort-menu">
+            <summary class="icon-button" data-icon="sort" aria-label="Ordenar vídeos" title="Ordenar vídeos"></summary>
+            <div class="menu">
+              <label><input type="radio" name="sort" value="name" checked> Nome (A–Z)</label>
+              <label><input type="radio" name="sort" value="name-desc"> Nome (Z–A)</label>
+              <label><input type="radio" name="sort" value="oldest"> Mais antigos primeiro</label>
+              <label><input type="radio" name="sort" value="newest"> Mais recentes primeiro</label>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="course-switch">
+        <button id="active-course-name" type="button" aria-expanded="false" aria-controls="course-panel" title="Escolher pasta">
+          <span data-icon="folder" aria-hidden="true"></span>
+          <span id="active-course-label">Escolher pasta</span>
+          <span class="course-trigger-arrow" data-icon="chevron" aria-hidden="true"></span>
+        </button>
+        <div class="course-actions" role="group" aria-label="Ações da pasta">      <button id="add" class="icon-button" data-icon="add-folder" disabled data-nav-label="Adicionar pasta" aria-label="Adicionar pasta"><span>Adicionar pasta</span></button>
+          <details id="library-menu" hidden>
+          <summary class="icon-button" data-icon="more" aria-label="Opções da pasta" title="Opções da pasta"></summary>
+          <div class="menu files-menu">
+            <button id="refresh" class="icon-button" aria-label="Atualizar pasta" title="Atualizar pasta" data-icon="refresh" disabled>Atualizar pasta</button>
+            <button id="rename-folder" class="icon-button" data-icon="edit" title="Renomear pasta do curso" disabled>Renomear pasta</button>
+
+            <button id="remove" class="icon-button" aria-label="Remover pasta da biblioteca" title="Remover pasta da biblioteca" data-icon="remove" disabled>Remover da biblioteca</button>
+          </div>
+          </details>
+        </div>
+      </div>
+      <section id="course-panel" aria-label="Pastas" hidden>
+        <p id="folders-empty" hidden>Use o ícone de pasta com + para adicionar vídeos.</p>
+        <nav id="folders" aria-label="Pastas e módulos"></nav>
+      </section>
+      <div id="dashboard-library-empty" hidden><strong>Organize sua biblioteca</strong><span>Adicione uma pasta de vídeos para começar a estudar.</span><button id="dashboard-import" type="button" data-icon="add-folder">Adicionar pasta</button></div>
+      <div id="videos" class="videos"></div>
+      <div id="empty" class="empty">
+        <p id="all-watched" hidden>Todas as aulas foram vistas.</p>
+        <span id="empty-icon" data-icon="search" aria-label="Nenhum vídeo encontrado" role="img" hidden></span>
+      </div>
+    </section>
+<section id="notes-panel" class="notes-panel" role="region" aria-label="Anotações">
+      <div class="notes-library-bar"><button id="notes-library-toggle" type="button" class="icon-button" aria-expanded="false" aria-controls="notes-library"><span data-icon="library"></span><span data-note-ui="allNotes">Todas as anotações</span><small id="notes-library-count"></small></button></div>
+      <section id="notes-library" hidden aria-label="Todas as anotações"><div class="notes-library-header"><button id="notes-library-back" type="button" class="icon-button" data-icon="chevron-left" aria-label="Voltar às anotações"><span data-note-ui="back">Voltar</span></button><button id="notes-export-all" type="button" class="icon-button" data-icon="export"><span data-note-ui="exportAll">Exportar todas</span></button></div><p id="notes-library-feedback" role="status" hidden></p><div class="notes-library-search"><span data-icon="search"></span><input id="notes-library-query" type="search" placeholder="Buscar por aula ou anotação..." aria-label="Buscar anotações"></div><div id="notes-library-list"></div><p id="notes-library-empty" hidden></p></section>
+      <div class="editor" id="notes-editor">
+        <div class="note-content">
+          <div class="markdown-tools" role="toolbar" aria-label="Formatação Markdown">
+            <button type="button" data-markdown="bold" title="Negrito" aria-label="Negrito"><strong>B</strong></button>
+            <button type="button" data-markdown="italic" title="Itálico" aria-label="Itálico"><em>I</em></button>
+            <button type="button" data-markdown="underline" title="Sublinhado" aria-label="Sublinhado"><u>U</u></button>
+            <button type="button" data-markdown="code" title="Código" aria-label="Código" data-icon="code"></button>
+            <span class="markdown-divider" aria-hidden="true"></span>
+            <button type="button" data-markdown="unordered" title="Lista de marcadores" aria-label="Lista de marcadores" data-icon="list-bullet"></button>
+            <button type="button" data-markdown="ordered" title="Lista numerada" aria-label="Lista numerada" data-icon="list-number"></button>
+            <button type="button" data-markdown="heading" title="Título" aria-label="Título"><strong>H</strong></button>
+            <button type="button" id="notes-add-image" class="icon-button" data-icon="image" title="Inserir imagem" aria-label="Inserir imagem" disabled></button><input id="notes-image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+            <div class="note-actions">
+          <button id="timestamp" class="icon-button" data-icon="clock" title="Adicionar anotação neste ponto do vídeo" aria-label="Adicionar anotação neste ponto do vídeo" disabled><span id="timestamp-label">00:00</span></button>
+          <button id="export" class="icon-button" data-icon="export" aria-label="Exportar anotações em Markdown" title="Exportar anotações em Markdown"><span>Exportar .md</span></button>
+          <button id="notes-expand" class="icon-button" data-icon="fullscreen" title="Ampliar anotações" aria-label="Ampliar anotações" aria-pressed="false"></button>
+        </div>
+          </div>
+          <details id="markers-panel" hidden><summary><span id="markers-count">Trechos anotados</span><span data-icon="chevron"></span></summary><div id="markers" aria-label="Trechos anotados" hidden></div></details>
+          <div id="notes-image-preview" class="notes-image-preview" hidden aria-label="Imagens da anotação"></div><textarea id="notes" spellcheck="true" aria-label="Anotações" placeholder="Escreva suas anotações desta aula…"></textarea>
+        </div>
+      </div>
+</section>  <section hidden id="materials-dialog" aria-labelledby="materials-title" role="region">
+    <header class="dialog-head"><h2 id="materials-title">Materiais da aula</h2><button class="icon-button" id="materials-back" data-icon="close" aria-label="Fechar"></button></header>
+    <div class="dialog-body materials-body">
+      <div class="materials-tools"><span class="materials-current-label">Aula atual</span><strong id="materials-location"></strong></div>
+      <div class="materials-actions">
+        <label class="materials-folder-label"><span>Local dos materiais</span><select id="material-category" aria-label="Pasta de materiais"><option value="">Pasta da aula</option></select></label>
+        <div class="materials-action-row"><button id="material-import" class="action" type="button" data-icon="plus">Adicionar arquivos</button><button id="material-new-folder" class="material-secondary" type="button" data-icon="add-folder">Nova pasta</button></div>
+      </div>
+      <div class="materials-response"><p id="materials-feedback" role="status" hidden></p><button id="material-undo" type="button" class="text-action" hidden>Desfazer</button></div>
+      <div class="materials-list-title">Arquivos</div><div id="materials-list"></div>
+    </div>
+  </section>
+
+  <section id="appearance-dialog" class="settings-panel" hidden aria-label="Configurações">
+    
+    <div class="dialog-body appearance-options"><div class="settings-primary"><div class="settings-layout"><label><span data-i18n="layout">Layout</span><select id="settings-layout-select"><option value="standard">Padrão</option><option value="free">Modo livre</option></select></label>          </div><label class="settings-theme"><span data-i18n="theme">Tema</span><select id="appearance-theme"><option value="light">Claro</option><option value="dark">Escuro</option></select></label></div><details class="settings-advanced" open><summary data-i18n="advanced">Personalização avançada</summary><div class="settings-fields"><label><span data-i18n="language">Idioma</span><select id="settings-language"><option value="pt">Português</option><option value="en">English</option></select></label><label><span data-i18n="accent">Cor de destaque</span><select id="appearance-accent"><option value="blue">Azul</option><option value="green">Verde</option><option value="purple">Roxo</option><option value="teal">Petróleo</option><option value="orange">Âmbar</option><option value="custom">Personalizada</option></select></label><label><span data-i18n="color">Cor personalizada</span><input id="appearance-color" type="color" value="#194b9b"></label><label class="background-color-field"><span data-i18n="background">Cor de fundo</span><span class="background-color-controls"><input id="appearance-background" type="color" value="#0c0e12"><button id="appearance-background-reset" type="button" data-i18n="resetBackground">Restaurar padrão</button></span></label><label class="player-color-field"><span data-i18n="playerColor">Cor do player</span><span class="background-color-controls"><input id="appearance-player-color" type="color" value="#194b9b"><button id="appearance-player-reset" type="button" data-i18n="resetBackground">Restaurar padrão</button></span></label><label><span data-i18n="font">Fonte</span><select id="appearance-font"><option value="segoe">Segoe UI</option><option value="arial">Arial</option><option value="verdana">Verdana</option></select></label><label><span data-i18n="installed">Fonte instalada</span><input id="appearance-custom-font" type="text" placeholder="Ex.: Arial"></label><label><span data-i18n="size">Tamanho do texto</span><select id="appearance-size"><option value="normal">Normal</option><option value="large">Maior</option><option value="xlarge">Extra grande</option></select></label><label><span data-i18n="density">Espaçamento</span><select id="appearance-density"><option value="normal">Normal</option><option value="compact">Compacto</option><option value="spacious">Amplo</option></select></label><label><span data-i18n="corners">Cantos</span><select id="appearance-corners"><option value="4">Discretos</option><option value="0">Retos</option><option value="8">Arredondados</option></select></label></div></details></div>
+  </section>
+  <section id="review-panel" class="review-panel" hidden aria-label="Fila de revisão">
+    <div class="review-tools">
+      <div class="review-current-block"><span>Aula atual</span><p id="review-current" class="review-current"></p></div>
+      <button id="review-add-lesson" class="action" type="button" data-icon="plus">Adicionar à revisão</button>
+      <p id="review-feedback" role="status" hidden></p>
+    </div>
+    <div id="review-list" class="review-list" aria-live="polite"></div>
+  </section>
+    </aside>
+      </div>
+    </section>
+    <div id="dock-workspace" class="dock-workspace" aria-label="Painéis de estudo personalizáveis" hidden>
+      <div id="free-canvas" class="free-canvas" aria-label="Área livre de painéis" hidden></div>
+      <div class="dock-column" data-dock-column="left" aria-label="Coluna esquerda"></div>
+      <div class="dock-divider" data-dock-resize="left" role="separator" aria-orientation="vertical" aria-label="Largura da coluna esquerda" tabindex="0"></div>
+      <div class="dock-column" data-dock-column="center" aria-label="Coluna central"></div>
+      <div class="dock-divider" data-dock-resize="right" role="separator" aria-orientation="vertical" aria-label="Largura da coluna direita" tabindex="0"></div>
+      <div class="dock-column" data-dock-column="right" aria-label="Coluna direita"></div>
+    </div>
   </main>
   <footer class="status">
     <span id="feedback" role="status"></span>
-    <div class="progress" aria-label="Progresso da seleção">
-      <span id="count" aria-label="Vídeos vistos">0 / 0</span>
-      <progress id="meter" max="1" value="0" aria-label="Progresso"></progress>
-    </div>
   </footer>
+
 
   <dialog id="export-dialog" aria-labelledby="export-title">
     <header class="dialog-head"><h2 id="export-title">Exportar anotações</h2><button class="icon-button" data-close="export-dialog" data-icon="close" aria-label="Fechar"></button></header>
@@ -184,7 +331,7 @@
       <div class="calendar-views" role="group" aria-label="Visualização">
         <button id="calendar-week" class="icon-button" data-icon="schedule" aria-label="Ver semana" title="Ver semana" aria-pressed="true"></button>
         <button id="calendar-month" class="icon-button" data-icon="calendar" aria-label="Ver mês" title="Ver mês" aria-pressed="false"></button>
-        <button class="icon-button" data-close="calendar-dialog" data-icon="close" aria-label="Voltar ao estudo" title="Voltar ao estudo"></button>
+        <button class="icon-button" data-close="calendar-dialog" data-icon="close" aria-label="Voltar aos dias" title="Voltar aos dias"><span class="calendar-back-label">Voltar aos dias</span></button>
       </div>
     </header>
     <div class="dialog-body calendar-body">
@@ -243,28 +390,21 @@
       </section>
     </div>
   </dialog>
-  <dialog id="materials-dialog" aria-labelledby="materials-title">
-    <header class="dialog-head"><h2 id="materials-title">Materiais da aula</h2><button class="icon-button" data-close="materials-dialog" data-icon="close" aria-label="Fechar"></button></header>
-    <div class="dialog-body materials-body">
-      <div class="materials-tools">
-        <span id="materials-location"></span>
-      </div>
-      <div class="materials-actions">
-        <select id="material-category" aria-label="Pasta de materiais"><option value="">Pasta da aula</option></select>
-        <button id="material-new-folder" class="action" type="button">Nova pasta</button>
-        <button id="material-import" class="action" type="button">Adicionar arquivos</button>
-      </div>
-      <div id="materials-list"></div>
-      <p id="materials-feedback" role="status" hidden></p>
-    </div>
-  </dialog>
   <dialog id="material-organize-dialog" aria-labelledby="material-organize-title">
     <header class="dialog-head"><h2 id="material-organize-title"></h2><button class="icon-button" data-close="material-organize-dialog" data-icon="close" aria-label="Fechar"></button></header>
     <form id="material-organize-form" class="dialog-body">
       <label id="new-material-folder-field">Nome da pasta <input id="new-material-folder"></label>
       <label id="move-material-field" hidden>Pasta de destino <select id="move-material-folder"></select></label>
       <p id="material-organize-error" role="alert" hidden></p>
-      <button id="material-organize-save" class="action" type="submit">Salvar</button>
+      <div class="modal-actions"><button type="button" class="secondary-action" data-close="material-organize-dialog">Cancelar</button><button id="material-organize-save" class="action" type="submit">Salvar</button></div>
+    </form>
+  </dialog>
+  <dialog id="material-remove-dialog" aria-labelledby="material-remove-title">
+    <header class="dialog-head"><h2 id="material-remove-title">Remover material</h2><button class="icon-button" data-close="material-remove-dialog" data-icon="close" aria-label="Fechar"></button></header>
+    <form id="material-remove-form" class="dialog-body">
+      <strong id="material-remove-name"></strong><p>O arquivo sairá da pasta da aula. Você poderá desfazer a remoção.</p>
+      <p id="material-remove-error" class="error" role="alert" hidden></p>
+      <div class="modal-actions"><button type="button" class="secondary-action" data-close="material-remove-dialog">Cancelar</button><button id="material-remove-confirm" class="action danger-action" type="submit">Remover</button></div>
     </form>
   </dialog>
   <dialog id="rename-dialog" aria-labelledby="rename-title">
@@ -273,12 +413,9 @@
       <label for="rename-value">Novo nome</label>
       <div class="rename-input"><input id="rename-value" required><span id="rename-extension"></span></div>
       <p id="rename-error" role="alert" hidden></p>
-      <button id="rename-save" type="submit" class="action">Renomear</button>
+      <div class="modal-actions"><button type="button" class="secondary-action" data-close="rename-dialog">Cancelar</button><button id="rename-save" type="submit" class="action">Renomear</button></div>
     </form>
   </dialog>
-  <dialog id="review-dialog" aria-labelledby="review-title">
-    <header class="dialog-head"><h2 id="review-title">Fila de revisão</h2><button class="icon-button" data-close="review-dialog" data-icon="close" aria-label="Fechar"></button></header>
-    <div class="dialog-body" id="review-list"></div>
-  </dialog>
+
 </body>
 </html>

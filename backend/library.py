@@ -596,3 +596,67 @@ def move_material(video_id, name, category):
             destination.rename(original)
         raise
     return destination.relative_to(root).as_posix()
+
+
+def remove_material(video_id, name):
+    """Move a material out of the lesson, retaining the file and PDF annotations."""
+    from uuid import uuid4
+
+    original = material_file(video_id, name)
+    root = lesson_folder(video_id)
+    trash = root / ".guia-removidos"
+    trash.mkdir(exist_ok=True)
+    if trash.resolve() != trash or not trash.is_dir():
+        raise ValueError("Pasta de materiais removidos inválida.")
+    token = uuid4().hex
+    slot = trash / token
+    slot.mkdir()
+    destination = slot / original.name
+    changed = False
+    try:
+        with open_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            update_paths(db, "pdf_document", [("pdf_page", "document")], original, destination)
+            original.rename(destination)
+            changed = True
+    except Exception:
+        if changed:
+            destination.rename(original)
+        slot.rmdir()
+        raise
+    return {"token": token, "name": original.relative_to(root).as_posix()}
+
+
+def restore_material(video_id, token, name):
+    from uuid import UUID
+
+    if UUID(token).hex != token:
+        raise ValueError("Material removido inválido.")
+    root = lesson_folder(video_id)
+    trash = root / ".guia-removidos"
+    slot = trash / token
+    relative = Path(name)
+    if relative.is_absolute() or ".." in relative.parts or relative.suffix.lower() not in MATERIAL_EXTS:
+        raise ValueError("Material removido inválido.")
+    original = slot / relative.name
+    if trash.resolve() != trash or slot.resolve() != slot or original.resolve(strict=True) != original or not original.is_file():
+        raise ValueError("Material removido inválido.")
+    parent = (root / relative.parent).resolve(strict=True)
+    if not parent.is_dir() or not (parent == root or parent.is_relative_to(root / "Materiais")):
+        raise ValueError("Pasta de materiais inválida.")
+    destination = parent / relative.name
+    if destination.exists():
+        raise ValueError("Já existe um arquivo com esse nome na pasta de destino.")
+    changed = False
+    try:
+        with open_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            update_paths(db, "pdf_document", [("pdf_page", "document")], original, destination)
+            original.rename(destination)
+            changed = True
+    except Exception:
+        if changed:
+            destination.rename(original)
+        raise
+    slot.rmdir()
+    return destination.relative_to(root).as_posix()

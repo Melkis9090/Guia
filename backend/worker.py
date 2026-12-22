@@ -7,7 +7,7 @@ if sys.platform == "win32":
 else:
     import fcntl
 
-from library import DATA, agenda, change_plan, export_notes, export_course, library, materials, import_materials, material_catalog, create_material_folder, move_material, rename_library_item, open_pdf, save_pdf, review_queue, change_review, save_lesson_plan, open_video, remove_folder, scan_folder, setup, update_video
+from library import DATA, agenda, change_plan, export_notes, export_course, library, materials, import_materials, material_catalog, create_material_folder, move_material, remove_material, restore_material, rename_library_item, open_pdf, save_pdf, review_queue, change_review, save_lesson_plan, open_video, remove_folder, scan_folder, setup, update_video
 
 
 def emit(event, data=None):
@@ -35,6 +35,10 @@ def dispatch(command, data):
         return create_material_folder(data["id"], data["name"])
     if command == "material_move":
         return move_material(data["id"], data["name"], data["folder"])
+    if command == "material_remove":
+        return remove_material(data["id"], data["name"])
+    if command == "material_restore":
+        return restore_material(data["id"], data["token"], data["name"])
     if command == "rename":
         return rename_library_item(data["kind"], data["id"], data["name"], data.get("material"))
     if command == "materials":

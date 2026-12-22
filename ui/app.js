@@ -12,11 +12,68 @@ let activeFolder = "";
 let onStudyHome = true;
 let activeVideo = null;
 let visibleVideos = [];
-let hideWatched = localStorage.getItem("hide-watched") === "true";
+let hideWatched = false;
 let playerVideo = null;
 let lastSavedSecond = -1;
-let autoPlayNext = false;
+let autoPlayNext = null;
 const player = $("player");
+const workspace = document.querySelector(".workspace");
+const drawerTabs = { lessons: "course-browser", notes: "notes-panel", materials: "materials-dialog", review: "review-panel", settings: "appearance-dialog" };
+function syncDrawerNavigation() {
+  const visible = !workspace.classList.contains("courses-collapsed") && !window.studyDock?.active;
+  for (const [id, tab] of [["nav-library", "lessons"], ["nav-notes", "notes"], ["nav-materials", "materials"], ["reviews", "review"]]) {
+    $(id).setAttribute("aria-pressed", String(window.studyDock?.active ? window.studyDock.isVisible(tab) : visible && workspace.dataset.tab === tab));
+  }
+}
+function switchDrawer(tab) {
+  workspace.dataset.tab = tab;
+  syncDrawerNavigation();
+  if (window.studyDock?.active) {
+    $("appearance-dialog").hidden = tab !== "settings";
+    if (tab === "settings") {
+      $("context-title").textContent = "Configurações";
+      $("context-icon").replaceChildren(icon("settings-gear"));
+    } else {
+      window.studyDock.reveal(tab);
+    }
+    return;
+  }
+  for (const [key, panel] of Object.entries(drawerTabs)) {
+    $(panel).hidden = key !== tab;
+  }
+  $("context-title").textContent = { lessons: "Aulas", notes: "Anotações", materials: "Materiais", review: "Revisões", settings: "Configurações" }[tab];
+  $("context-icon").replaceChildren(icon({ lessons: "library", notes: "edit", materials: "folder", review: "review", settings: "settings-gear" }[tab]));
+  if (tab !== "notes") expandNotes(false);
+  setLessonListExpanded(tab === "lessons");
+}
+function setLessonListExpanded(expanded) {
+  $("course-browser").classList.toggle("list-collapsed", !expanded);
+  const control = $("lesson-list-toggle");
+  control.setAttribute("aria-expanded", String(expanded));
+  const label = expanded ? "Recolher lista de aulas" : "Mostrar lista de aulas";
+  control.title = label;
+  control.setAttribute("aria-label", label);
+  if (expanded) requestAnimationFrame(() => {
+    $("videos").querySelector('.item[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+}
+function setDrawerCollapsed(collapsed, keepFocus = false) {
+  if (!collapsed && !keepFocus && workspace.classList.contains("dashboard-focus")) {
+    workspace.classList.remove("dashboard-focus");
+    $("dashboard-focus").setAttribute("aria-pressed", "false");
+  }
+  if (collapsed && window.studyDock?.active && workspace.dataset.tab !== "settings") window.studyDock.setActive(false);
+  workspace.classList.toggle("courses-collapsed", collapsed);
+  if (collapsed) { showFolderPicker(false); expandNotes(false); }
+  syncDrawerNavigation();
+  if (typeof syncSideNavigation === "function") syncSideNavigation();
+}
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("guia-theme", theme);
+
+}
+
 const autoNextControl = $("auto-next");
 autoNextControl.checked = localStorage.getItem("auto-next") === "true";
 autoNextControl.addEventListener("change", () => {
@@ -37,7 +94,21 @@ function icon(name) {
   return svg;
 }
 
-for (const element of document.querySelectorAll("[data-icon]")) element.append(icon(element.dataset.icon));
+for (const element of document.querySelectorAll("[data-icon]")) element.prepend(icon(element.dataset.icon));
+setTheme(localStorage.getItem("guia-theme") === "dark" ? "dark" : "light");
+$("materials-back").addEventListener("click", () => { if (window.studyDock?.active) switchDrawer("notes"); else setDrawerCollapsed(true); });
+$("lesson-list-toggle").addEventListener("click", () => {
+  const expanded = $("lesson-list-toggle").getAttribute("aria-expanded") !== "true";
+  setLessonListExpanded(expanded);
+});
+setLessonListExpanded(false);
+$("lesson-search").addEventListener("input", () => render());
+document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "b") {
+    event.preventDefault();
+    setDrawerCollapsed(!workspace.classList.contains("courses-collapsed"));
+  }
+});
 
 function call(command, data = {}) {
   const id = ++sequence;
@@ -82,9 +153,10 @@ const panelStack = [];
 function openPanel(id) {
   const panel = $(id);
   if (panel.open) return;
-  if (["calendar-dialog", "review-dialog", "materials-dialog"].includes(id)) player.pause();
+  if (id === "materials-dialog") player.pause();
   panelStack.push(panel);
-  panel.show();
+  if (["rename-dialog", "material-organize-dialog", "material-remove-dialog", "appearance-dialog"].includes(id)) panel.showModal();
+  else panel.show();
 }
 for (const panel of document.querySelectorAll("dialog")) {
   panel.addEventListener("close", () => {
@@ -103,6 +175,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 function showFolderPicker(show) {
+  if (show) { setDrawerCollapsed(false); switchDrawer("lessons"); }
   $("course-panel").hidden = !show;
   $("active-course-name").setAttribute("aria-expanded", String(show));
 }
@@ -159,10 +232,6 @@ function renderFolders() {
     const seen = counts.reduce((sum, count) => sum + count.seen, 0);
     const total = counts.reduce((sum, count) => sum + count.total, 0);
     item.append(folderCount(seen, total));
-    if (![...modules.keys()].some((name) => name !== "Aulas gerais")) {
-      group.append(item);
-      return group;
-    }
     const row = document.createElement("div");
     row.className = "course-folder-bar";
     const expanded = expandedFolders.has(folder.id);
@@ -176,7 +245,38 @@ function renderFolders() {
       [...$("folders").querySelectorAll(".module-expand")].find((control) => control.dataset.folder === folder.id)?.focus();
     });
     expand.dataset.folder = folder.id;
-    row.append(expand, item);
+    if ([...modules.keys()].some((moduleName) => moduleName !== "Aulas gerais")) row.append(expand);
+    row.append(item);
+    const actions = document.createElement("details");
+    actions.className = "folder-actions";
+    const trigger = document.createElement("summary");
+    trigger.className = "icon-button";
+    trigger.title = "Opções de " + name;
+    trigger.setAttribute("aria-label", trigger.title);
+    trigger.append(icon("more"));
+    const menu = document.createElement("div");
+    menu.className = "menu folder-actions-menu";
+    const rename = button("Renomear " + name, "edit");
+    rename.append("Renomear");
+    rename.addEventListener("click", () => { actions.open = false; openRename("folder", folder.id, name); });
+    const remove = button("Remover " + name + " da biblioteca", "remove");
+    remove.append("Remover da biblioteca");
+    remove.addEventListener("click", async () => {
+      actions.open = false;
+      try {
+        await call("remove_folder", { folder: folder.id });
+        await reload(activeFolder === folder.id ? "" : activeFolder);
+        status("Pasta removida da biblioteca.");
+      } catch (error) { status(error, true); }
+    });
+    rename.disabled = remove.disabled = !connected || busy;
+    const refresh = button("Atualizar " + name, "refresh");
+    refresh.append("Atualizar pasta");
+    refresh.disabled = !connected || busy;
+    refresh.addEventListener("click", () => { actions.open = false; scan(folder.path); });
+    menu.append(refresh, rename, remove);
+    actions.append(trigger, menu);
+    row.append(actions);
     group.append(row);
     if (!expanded) return group;
     const ordered = [...modules.entries()].sort(([first], [second]) => {
@@ -232,11 +332,12 @@ function updateStudyHome() {
   const pdfLesson = videos.find((item) => item.id === recentPdf?.id);
   $("resume-lesson").hidden = !lesson;
   $("resume-pdf").hidden = !pdfLesson;
-  if (lesson) $("resume-lesson").querySelector("span").textContent = "Continuar aula · " + lesson.name;
-  if (pdfLesson) $("resume-pdf").querySelector("span").textContent = "Retomar PDF · " + recentPdf.name.split("/").at(-1);
+  if (lesson) $("resume-lesson").querySelector("span").textContent = (localStorage.getItem("guia-settings-language") === "en" ? "Continue lesson · " : "Continuar aula · ") + lesson.name;
+  if (pdfLesson) $("resume-pdf").querySelector("span").textContent = (localStorage.getItem("guia-settings-language") === "en" ? "Resume PDF · " : "Retomar PDF · ") + recentPdf.name.split("/").at(-1);
+  $("empty-video-play").hidden = !folders.length;
   $("study-home-hint").textContent = folders.length
-    ? "Escolha um curso à direita ou retome de onde parou."
-    : "Use o ícone de pasta com + à esquerda para adicionar um curso.";
+    ? "Escolha uma aula da sua biblioteca ou continue de onde parou."
+    : "Adicione uma pasta com suas aulas para começar.";
 }
 
 $("home").addEventListener("click", () => {
@@ -246,7 +347,7 @@ $("home").addEventListener("click", () => {
   activeFolder = "";
   onStudyHome = true;
   render();
-  showFolderPicker(!!folders.length);
+  showFolderPicker(false);
 });
 $("resume-lesson").addEventListener("click", () => $("continue").click());
 $("resume-pdf").addEventListener("click", () => {
@@ -262,10 +363,12 @@ function render() {
   updateControls();
   if (activeFolder) localStorage.setItem("last-course-folder", activeFolder);
   $("active-course-label").textContent = activeFolder ? folderLabel(activeFolder) : "Escolher pasta";
+  $("breadcrumb-course").textContent = activeFolder ? folderLabel(activeFolder) : "Guia";
   const collection = courseVideos(activeFolder);
   const watched = collection.filter((video) => video.watched).length;
   const total = collection.length;
   $("count").textContent = `${watched} / ${total}`;
+  $("lesson-tab-count").textContent = total ? `(${total})` : "";
   $("meter").max = total || 1;
   $("meter").value = watched;
   $("percent").hidden = !activeFolder;
@@ -277,7 +380,9 @@ function render() {
   filter.title = hideWatched ? "Mostrar aulas vistas" : "Ocultar aulas vistas";
   $("all-watched").hidden = !(hideWatched && total && watched === total);
   $("study-home").hidden = !onStudyHome;
+  document.querySelector(".dashboard-video > header h2").textContent = onStudyHome ? "Início" : "Vídeo";
   $("home").setAttribute("aria-pressed", String(onStudyHome));
+  $("continue").setAttribute("aria-current", String(!onStudyHome && !!total));
   if (onStudyHome) {
     showVideo(null);
     $("videos").hidden = $("empty").hidden = true;
@@ -287,7 +392,9 @@ function render() {
   const visible = collection.map((video, index) => ({ video, index }));
   visibleVideos = visible.map(({ video }) => video);
   showVideo(visible.find(({ video }) => video.id === activeVideo?.id)?.video || visible[0]?.video);
-  const rows = hideWatched ? visible.filter(({ video }) => !video.watched) : visible;
+  const query = "";
+  const rows = visible.filter(({ video }) => (!hideWatched || !video.watched) &&
+    (!query || (video.name + " " + video.path).toLocaleLowerCase("pt-BR").includes(query)));
   $("videos").hidden = !rows.length;
   $("empty").hidden = !!rows.length;
   renderCourseRows(collection, rows);
@@ -303,11 +410,91 @@ function paintWatch(control, watched) {
   const label = watched ? "Desmarcar visto" : "Marcar como visto";
   const pressed = String(!!watched);
   if (control.getAttribute("aria-pressed") !== pressed || !control.firstChild) {
-    control.replaceChildren(icon(watched ? "completed-square" : "pending-square"));
+    const glyph = control.classList.contains("lesson-watch") ? (watched ? "lesson-check" : "lesson-pending") : (watched ? "completed-square" : "pending-square");
+    control.replaceChildren(icon(glyph));
   }
   control.setAttribute("aria-pressed", pressed);
   control.setAttribute("aria-label", label);
   control.title = label;
+}
+
+function watchProgressKey(id) {
+  return "watch-progress:" + id;
+}
+
+function mergeWatchedRanges(ranges, duration = Infinity) {
+  const sorted = ranges.filter((range) => Array.isArray(range) && range.length === 2 &&
+    range.every(Number.isFinite) && range[1] > range[0])
+    .map(([start, end]) => [Math.max(0, start), Math.min(duration, end)])
+    .filter(([start, end]) => end > start)
+    .sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const range of sorted) {
+    const previous = merged.at(-1);
+    if (previous && range[0] <= previous[1] + .05) previous[1] = Math.max(previous[1], range[1]);
+    else merged.push(range);
+  }
+  return merged;
+}
+
+function readWatchProgress(video) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(watchProgressKey(video.id)) || "null");
+    if (saved && Array.isArray(saved.ranges)) {
+      const duration = Number(saved.duration);
+      return { duration: Number.isFinite(duration) && duration > 0 ? duration : 0, ranges: mergeWatchedRanges(saved.ranges) };
+    }
+  } catch { /* Fall back to the existing resume position. */ }
+  const position = Number(localStorage.getItem("position:" + video.id));
+  const duration = Number(localStorage.getItem(durationKey(video)));
+  return {
+    duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
+    ranges: Number.isFinite(position) && position > 0 ? [[0, position]] : [],
+  };
+}
+
+function watchedPercent(video) {
+  if (video.watched) return 100;
+  const progress = readWatchProgress(video);
+  const duration = progress.duration || Number(localStorage.getItem(durationKey(video)));
+  if (!Number.isFinite(duration) || duration <= 0) return progress.ranges.length ? null : 0;
+  const seconds = mergeWatchedRanges(progress.ranges, duration).reduce((total, [start, end]) => total + end - start, 0);
+  return Math.min(100, Math.max(0, Math.floor(seconds / duration * 100)));
+}
+
+function paintLessonProgress(item, video) {
+  const percentage = watchedPercent(video);
+  const completion = item.querySelector(".lesson-completion");
+  if (!completion) return;
+  const label = percentage === null ? "—" : percentage + "%";
+  completion.querySelector(".lesson-percent").textContent = label;
+  completion.dataset.watched = String(percentage === 100);
+  completion.dataset.progress = percentage === null ? "unknown" : String(percentage);
+  const row = item.closest(".video-line");
+  if (row) {
+    row.style.setProperty("--lesson-progress", (percentage ?? 0) + "%");
+  }
+  completion.title = percentage === null ? "Duração indisponível" : percentage + "% assistido";
+  item.setAttribute("aria-label", video.name + ", " + completion.title);
+}
+
+function refreshLessonProgress(video) {
+  const item = [...$("videos").querySelectorAll(".item[data-video]")].find((candidate) => candidate.dataset.video === video.id);
+  if (item) paintLessonProgress(item, video);
+}
+
+function rememberWatchedPlayback(video) {
+  const duration = player.duration;
+  if (!video || !Number.isFinite(duration) || duration <= 0) return;
+  const previous = readWatchProgress(video);
+  const ranges = [...previous.ranges];
+  for (let index = 0; index < player.played.length; index++) {
+    ranges.push([player.played.start(index), player.played.end(index)]);
+  }
+  const data = JSON.stringify({ duration, ranges: mergeWatchedRanges(ranges, duration) });
+  const key = watchProgressKey(video.id);
+  if (localStorage.getItem(key) !== data) localStorage.setItem(key, data);
+  refreshLessonProgress(video);
 }
 
 function videoRow(video, index) {
@@ -321,16 +508,25 @@ function videoRow(video, index) {
   number.className = "item-index";
   number.textContent = index + 1;
   const text = document.createElement("span");
+  text.className = "lesson-name";
   text.textContent = video.name;
+  const completion = document.createElement("span");
+  completion.className = "lesson-completion";
+  const percent = document.createElement("span");
+  percent.className = "lesson-percent";
+  completion.append(percent);
   item.prepend(number);
-  item.append(text);
+  const videoIcon = icon("lesson-video");
+  videoIcon.classList.add("lesson-video-icon");
+  item.append(videoIcon, text, completion);
   item.addEventListener("click", () => selectVideo(video));
   item.addEventListener("dblclick", () => { if (playerVideo?.id === video.id) player.play().catch(() => {}); });
   const check = button("Marcar como visto");
-  check.className = "icon-button watch-toggle";
+  check.className = "icon-button watch-toggle lesson-watch";
   paintWatch(check, video.watched);
   check.addEventListener("click", () => toggle(video));
   row.append(item, check);
+  paintLessonProgress(item, video);
   return row;
 }
 
@@ -344,18 +540,40 @@ function selectVideo(video) {
       if (module) module.open = true;
     }
   }
-  $("videos").querySelector('.item[aria-current="true"]')?.focus();
+  const currentItem = $("videos").querySelector('.item[aria-current="true"]');
+  if (!$("course-browser").classList.contains("list-collapsed")) {
+    currentItem?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 }
 
 function showVideo(video) {
   const changed = video?.id !== activeVideo?.id;
   activeVideo = video || null;
   $("detail").hidden = !video;
+  if (!video && !window.studyDock?.active && $("dashboard-focus").getAttribute("aria-pressed") === "true") $("dashboard-focus").click();
+  $("dashboard-focus").hidden = !video;
+  $("notes").disabled = !video;
+  $("notes-add-image").disabled = !video;
+  window.dispatchEvent(new Event("guia-notes-video-change"));
+  for (const control of document.querySelectorAll("[data-markdown]")) control.disabled = !video;
+  if (!video) {
+    $("file-name").textContent = "";
+    $("notes").value = "";
+    $("timestamp").disabled = true;
+    $("markers").hidden = true;
+    $("markers-panel").hidden = true;
+  }
   $("rename-video").disabled = !video || !connected || busy;
   if (changed) {
+    if (autoPlayNext !== video?.id) autoPlayNext = null;
     loadPlayer(video);
+    refreshMaterialPreview(video);
+    if (window.studyDock?.active) refreshMaterialPanel(video, false);
+    else if (workspace.dataset.tab === "materials" && video) $("materials").click();
+    else if (workspace.dataset.tab === "materials" && !video) $("materials-list").replaceChildren();
   }
   const index = visibleVideos.findIndex((item) => item.id === video?.id);
+  $("lesson-list-position").textContent = index >= 0 ? `${index + 1}/${visibleVideos.length} ${localStorage.getItem("guia-settings-language") === "en" ? "lessons" : "aulas"}` : "";
   $("previous").disabled = index < 1;
   $("next").disabled = index < 0 || index + 1 >= visibleVideos.length;
   if (!video) return;
@@ -363,7 +581,7 @@ function showVideo(video) {
   $("file-name").title = video.path;
   paintWatch($("watch"), video.watched);
   if (changed) {
-    $("notes").value = video.notes;
+    $("notes").value = window.prepareNoteEditor ? window.prepareNoteEditor(video.notes || "") : (video.notes || "");
     renderMarkers();
   }
 }
@@ -373,6 +591,7 @@ function rememberPosition(force = false) {
   const seconds = Math.floor(player.currentTime);
   if (!force && lastSavedSecond >= 0 && Math.abs(seconds - lastSavedSecond) < 3) return;
   lastSavedSecond = seconds;
+  rememberWatchedPlayback(playerVideo);
   localStorage.setItem("position:" + playerVideo.id, String(seconds));
 }
 
@@ -388,11 +607,12 @@ function loadPlayer(video) {
 
 player.addEventListener("loadedmetadata", () => {
   if (!playerVideo) return;
+  rememberWatchedPlayback(playerVideo);
   const saved = Number(localStorage.getItem("position:" + playerVideo.id));
   if (saved > 0 && saved < player.duration - 1) player.currentTime = saved;
   player.playbackRate = artPlaybackRate;
-  if (autoPlayNext) {
-    autoPlayNext = false;
+  if (autoPlayNext === playerVideo.id) {
+    autoPlayNext = null;
     player.play().catch(() => status("O próximo vídeo está pronto. Pressione reproduzir.", true));
   }
 });
@@ -405,14 +625,15 @@ player.addEventListener("error", () => {
 });
 function playNextVideo() {
   const index = visibleVideos.findIndex((video) => video.id === playerVideo?.id);
+  if (!autoNextControl.checked || index < 0 || index >= visibleVideos.length - 1) return;
   const nextVideo = visibleVideos[index + 1];
-  if (!autoNextControl.checked || !nextVideo) return;
-  autoPlayNext = true;
+  autoPlayNext = nextVideo.id;
   selectVideo(nextVideo);
 }
 
 function handleVideoEnded() {
   if (!playerVideo) return;
+  rememberWatchedPlayback(playerVideo);
   localStorage.removeItem("position:" + playerVideo.id);
   if (!playerVideo.watched) toggle(playerVideo);
   playNextVideo();
@@ -435,17 +656,29 @@ async function reload(folder, restoreCourse = false) {
   if (folder !== undefined) {
     activeFolder = folder;
     onStudyHome = !folder;
-    showFolderPicker(onStudyHome && !!folders.length);
+    showFolderPicker(onStudyHome);
   } else if (restoreCourse) {
     const previous = localStorage.getItem("last-course-folder");
     activeFolder = folders.find((item) => item.id === previous)?.id ||
       (folders.length === 1 ? folders[0].id : "");
     onStudyHome = !activeFolder;
-    showFolderPicker(onStudyHome && !!folders.length);
+    showFolderPicker(onStudyHome);
   }
   if (activeFolder && !folders.some((item) => item.id === activeFolder)) {
     activeFolder = "";
     onStudyHome = true;
+  }
+  if (restoreCourse && activeFolder) {
+    const last = JSON.parse(localStorage.getItem("last-study") || "null");
+    const recent = videos.find((video) => video.id === last?.id && video.folders.includes(activeFolder));
+    if (recent) {
+      const collection = courseVideos(activeFolder);
+      const index = collection.indexOf(recent);
+      const target = recent.watched ? collection.slice(index + 1).find((video) => !video.watched) || recent : recent;
+      render();
+      selectVideo(target);
+      return;
+    }
   }
   render();
 }
@@ -468,7 +701,7 @@ async function scan(path) {
 
 async function addFolder() {
   try {
-    const path = await tauri.core.invoke("plugin:dialog|open", { options: { directory: true, multiple: false, title: "Importar pasta de vídeos" } });
+    const path = await tauri.core.invoke("plugin:dialog|open", { options: { directory: true, multiple: false, title: uiText("Importar pasta de vídeos", "Import video folder") } });
     if (path) await scan(path);
   } catch (error) {
     status(error, true);
@@ -498,14 +731,7 @@ function openVideo(video, folder = false) {
     .catch((error) => status(error, true));
 }
 
-$("toggle-courses").addEventListener("click", () => {
-  const collapsed = document.querySelector(".workspace").classList.toggle("courses-collapsed");
-  if (collapsed) showFolderPicker(false);
-  const label = collapsed ? "Mostrar cursos" : "Recolher cursos";
-  $("toggle-courses").setAttribute("aria-expanded", String(!collapsed));
-  $("toggle-courses").setAttribute("aria-label", label);
-  $("toggle-courses").title = label;
-});
+$("drawer-close").addEventListener("click", () => setDrawerCollapsed(true));
 
 $("add").addEventListener("click", addFolder);
 $("refresh").addEventListener("click", () => {
@@ -526,7 +752,7 @@ $("reveal").addEventListener("click", () => openVideo(activeVideo, true));
 $("watch").addEventListener("click", () => toggle(activeVideo));
 $("notes").addEventListener("input", () => {
   if (!activeVideo) return;
-  activeVideo.notes = $("notes").value;
+  activeVideo.notes = window.serializeNoteContent ? window.serializeNoteContent($("notes").value) : $("notes").value;
   call("save", { id: activeVideo.id, notes: activeVideo.notes }).catch((error) => status(error, true));
 });
 
@@ -588,7 +814,12 @@ async function boot() {
 boot().catch((error) => status(error, true));
 
 function expandNotes(expanded) {
-  $("detail").classList.toggle("notes-expanded", expanded);
+  if (window.studyDock?.active) {
+    if (expanded) window.studyDock.focusCard("notes");
+    else window.studyDock.clearFocus();
+    return;
+  }
+  workspace.classList.toggle("notes-expanded", expanded);
   const control = $("notes-expand");
   const label = expanded ? "Mostrar vídeo" : "Ampliar anotações";
   control.setAttribute("aria-pressed", String(expanded));
@@ -597,4 +828,4 @@ function expandNotes(expanded) {
   control.replaceChildren(icon(expanded ? "restore" : "fullscreen"));
   if (expanded) $("notes").focus({ preventScroll: true });
 }
-$("notes-expand").addEventListener("click", () => expandNotes(!$("detail").classList.contains("notes-expanded")));
+$("notes-expand").addEventListener("click", () => expandNotes(!workspace.classList.contains("notes-expanded")));

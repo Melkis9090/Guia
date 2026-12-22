@@ -82,6 +82,22 @@ fn main() {
     tauri::Builder::default()
         .manage(Worker::default())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            use tauri::Manager;
+            use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+            let tray_icon = tauri::image::Image::new(include_bytes!("../icons/tray.rgba"), 32, 32);
+            let tray = TrayIconBuilder::new().tooltip("Guia Pro").icon(tray_icon);
+            tray.on_tray_icon_event(|tray, event| {
+                if matches!(event, TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. }) {
+                    if let Some(window) = tray.app_handle().get_webview_window("main") {
+                        let _ = window.unminimize();
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                }
+            }).build(app)?;
+            Ok(())
+        })
 
         .invoke_handler(tauri::generate_handler![boot, send])
         .run(tauri::generate_context!())

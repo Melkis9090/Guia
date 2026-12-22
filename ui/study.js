@@ -1,7 +1,9 @@
 "use strict";
 
-const dateLabel = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long" });
-const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
+const uiText = (pt, en) => localStorage.getItem("guia-settings-language") === "en" ? en : pt;
+const localeFormatter = options => ({format: date => new Intl.DateTimeFormat(localStorage.getItem("guia-settings-language") === "en" ? "en-US" : "pt-BR", options).format(date)});
+const dateLabel = localeFormatter({ dateStyle: "long" });
+const monthLabel = localeFormatter({ month: "long", year: "numeric" });
 let selectedDay = new Date();
 let calendarMonth = new Date(selectedDay.getFullYear(), selectedDay.getMonth(), 1);
 let study = { plans: [], history: [] };
@@ -13,8 +15,8 @@ function dayKey(value) {
 
 const taskKey = "study-tasks-v1";
 const activityPrefix = "study-activity:";
-const weekdayLabel = new Intl.DateTimeFormat("pt-BR", { weekday: "long" });
-const weekdayShort = new Intl.DateTimeFormat("pt-BR", { weekday: "short" });
+const weekdayLabel = localeFormatter({ weekday: "long" });
+const weekdayShort = localeFormatter({ weekday: "short" });
 
 function tasksFor(date) {
   const day = dayKey(date);
@@ -197,19 +199,19 @@ $("continue").addEventListener("click", () => {
   const recent = videos.find((video) => video.id === last?.id);
   if (recent) activeFolder = recent.folders.includes(last.folder) ? last.folder : recent.folders[0];
   const collection = courseVideos(activeFolder);
-  const next = recent && !recent.watched ? recent :
-    collection.slice(collection.indexOf(recent) + 1).find((video) => !video.watched) ||
-    collection.find((video) => !video.watched);
+  const index = collection.findIndex((video) => video.id === recent?.id);
+  const next = index >= 0 && !recent.watched ? recent :
+    collection.slice(index + 1).find((video) => !video.watched);
   if (!next) {
     status("Nenhum vídeo pendente nesta pasta.");
     return;
   }
   $("calendar-dialog").close();
-  $("review-dialog").close();
   window.dispatchEvent(new Event("close-course-pdf"));
   showFolderPicker(false);
   onStudyHome = false;
   render();
+  if (playerVideo?.id === next.id && player.ended) player.currentTime = 0;
   selectVideo(next);
   player.play().catch(() => {});
 });
@@ -242,10 +244,16 @@ function renderMarkers() {
     markers.append(row);
   }
   markers.hidden = !markers.childElementCount;
+  $("markers-panel").hidden = !markers.childElementCount;
+  $("markers-count").textContent = markers.childElementCount ? `${uiText("Trechos anotados", "Saved clips")} (${markers.childElementCount})` : uiText("Trechos anotados", "Saved clips");
 }
 
-player.addEventListener("loadedmetadata", () => { $("timestamp").disabled = false; });
-player.addEventListener("emptied", () => { $("timestamp").disabled = true; });
+function updateTimestampLabel() {
+  $("timestamp-label").textContent = formatPosition(Math.floor(player.currentTime || 0));
+}
+player.addEventListener("timeupdate", updateTimestampLabel);
+player.addEventListener("loadedmetadata", () => { $("timestamp").disabled = false; updateTimestampLabel(); });
+player.addEventListener("emptied", () => { $("timestamp").disabled = true; $("timestamp-label").textContent = "00:00"; });
 $("notes").addEventListener("input", renderMarkers);
 $("timestamp").addEventListener("click", () => {
   if (!activeVideo || !player.readyState) return;
@@ -256,6 +264,38 @@ $("timestamp").addEventListener("click", () => {
   notes.focus();
   notes.setSelectionRange(notes.value.length, notes.value.length);
 });
+
+function formatMarkdown(action) {
+  const notes = $("notes");
+  if (notes.disabled || !activeVideo) return;
+  const start = notes.selectionStart;
+  const end = notes.selectionEnd;
+  const value = notes.value;
+  const selected = value.slice(start, end);
+  const delimiters = { bold: ["**", "**"], italic: ["*", "*"], underline: ["<u>", "</u>"], code: ["`", "`"] };
+  if (action in delimiters) {
+    const [left, right] = delimiters[action];
+    notes.setRangeText(left + selected + right, start, end, "select");
+    notes.setSelectionRange(start + left.length, end + left.length);
+  } else {
+    const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+    const followingBreak = value.indexOf("\n", end);
+    const lineEnd = followingBreak < 0 ? value.length : followingBreak;
+    const lines = value.slice(lineStart, lineEnd).split("\n");
+    const formatted = lines.map((line, index) => {
+      const prefix = action === "heading" ? "## " : action === "ordered" ? `${index + 1}. ` : "- ";
+      return prefix + line;
+    }).join("\n");
+    notes.setRangeText(formatted, lineStart, lineEnd, "select");
+  }
+  notes.dispatchEvent(new Event("input"));
+  notes.focus();
+}
+
+for (const control of document.querySelectorAll("[data-markdown]")) {
+  control.addEventListener("mousedown", (event) => event.preventDefault());
+  control.addEventListener("click", () => formatMarkdown(control.dataset.markdown));
+}
 
 function exportControls() {
   const inputs = [...$("export-list").querySelectorAll("input")];
@@ -411,7 +451,7 @@ function renderCalendar() {
       date.append(number, weekday);
       const preview = document.createElement("span");
       preview.className = "week-preview";
-      preview.textContent = names.join(" · ") || "Sem planos";
+      preview.textContent = names.join(" · ") || uiText("Sem planos", "No plans");
       const count = document.createElement("span");
       count.className = "week-count";
       const total = tasks.length + plans.length + lessons.length;
@@ -458,9 +498,9 @@ function renderAgenda() {
   const day = dayKey(selectedDay);
   const label = dateLabel.format(selectedDay);
   const date = label.charAt(0).toLocaleUpperCase("pt-BR") + label.slice(1);
-  $("agenda-date").textContent = day === dayKey(new Date()) ? `Hoje, ${label}` : date;
+  $("agenda-date").textContent = day === dayKey(new Date()) ? `${uiText("Hoje", "Today")}, ${label}` : date;
   const options = folders.map((folder) => new Option(folderLabel(folder.id), folder.id));
-  $("plan-folder").replaceChildren(new Option("Selecione uma pasta", ""), ...options);
+  $("plan-folder").replaceChildren(new Option(uiText("Selecione uma pasta", "Select a folder"), ""), ...options);
   if (activeFolder) $("plan-folder").value = activeFolder;
   $("plan-add").disabled = $("planner-open").disabled = !folders.length;
   $("plan-list").replaceChildren(...study.plans.filter((plan) => plan.day === day).map((plan) => {
@@ -511,11 +551,11 @@ function renderAgenda() {
     details.open = expanded.has(title);
     const summary = document.createElement("summary");
     const heading = document.createElement("strong");
-    heading.textContent = isPdf ? `${entries.length} PDF(s) aberto(s)` : `${entries.length} vídeo(s) estudado(s)`;
+    heading.textContent = isPdf ? `${entries.length} ${uiText("PDF(s) aberto(s)", "PDF(s) opened")}` : `${entries.length} ${uiText("vídeo(s) estudado(s)", "video(s) studied")}`;
     const detail = document.createElement("small");
     detail.textContent = isPdf
-      ? (advanced ? `+${advanced} pág. no dia` : "Ver progresso")
-      : `${completed} concluído(s)`;
+      ? (advanced ? `+${advanced} ${uiText("pág. no dia", "pages today")}` : "Ver progresso")
+      : `${completed} ${uiText("concluído(s)", "completed")}`;
     summary.append(icon(isPdf ? "library" : "play"), heading, detail, icon("chevron"));
     const list = document.createElement("ul");
     for (const entry of entries) {
@@ -523,8 +563,8 @@ function renderAgenda() {
       const percent = entry.completed ? 100 : Math.min(100, Math.round(entry.position / entry.total * 100));
       const first = entry.firstPosition ?? entry.position;
       const pages = first === entry.position
-        ? `Página ${entry.position} de ${entry.total}`
-        : `Pág. ${first} → ${entry.position} de ${entry.total}`;
+        ? `${uiText("Página", "Page")} ${entry.position} ${uiText("de", "of")} ${entry.total}`
+        : `${uiText("Pág.", "Pages")} ${first} → ${entry.position} ${uiText("de", "of")} ${entry.total}`;
       const name = document.createElement("span");
       name.textContent = entry.name;
       const progress = document.createElement("small");
@@ -562,29 +602,92 @@ function showCalendarArea(area) {
   document.querySelector(".legend-planned").hidden = !planning;
   document.querySelector(".legend-completed").hidden = planning;
   if (!planning) closePlanner();
-  for (const id of ["calendar", "chronogram"]) $(id).setAttribute("aria-pressed", String(id === area));
   renderCalendar();
 }
 
-for (const area of ["chronogram", "calendar"]) {
-  $(area).addEventListener("click", async () => {
-    if ($("calendar-dialog").open && calendarArea === area) {
-      $("calendar-dialog").close();
+const dashboardCalendarCards = {
+  chronogram: "dashboard-chronogram-card",
+  calendar: "dashboard-calendar-card",
+};
+function sidePanelVisible(area) {
+  return !workspace.classList.contains("hide-" + area);
+}
+function syncSideNavigation() {
+  const dockMode = window.studyDock?.active;
+  const focusMode = workspace.classList.contains("dashboard-focus");
+  const contextVisible = !workspace.classList.contains("courses-collapsed");
+  const compactContext = contextVisible && window.innerWidth <= 1100;
+  for (const area of Object.keys(dashboardCalendarCards)) {
+    const visible = dockMode ? window.studyDock.isVisible(area) : sidePanelVisible(area) && !focusMode && (area !== "calendar" || !contextVisible) && (area !== "chronogram" || !compactContext);
+    $(area).setAttribute("aria-pressed", String(visible));
+  }
+}
+function setSidePanelVisible(area, visible) {
+  const panel = $("calendar-dialog");
+  if (!visible && panel.open && calendarArea === area) panel.close();
+  workspace.classList.toggle("hide-" + area, !visible);
+  $(area === "calendar" ? "dashboard-right-panels" : dashboardCalendarCards[area]).hidden = !visible;
+  localStorage.setItem("guia-show-" + area, String(visible));
+  syncSideNavigation();
+}
+async function openCalendarArea(area, date = null, toggle = false) {
+  const panel = $("calendar-dialog");
+  const docked = window.studyDock?.active;
+  const inline = true;
+  if (toggle && panel.open && calendarArea === area) {
+    panel.close();
+    return;
+  }
+  if (date) {
+    selectedDay = date;
+    calendarMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+  }
+  if (area === "calendar") calendarView = "month";
+  const parent = $(dashboardCalendarCards[area]);
+  if (docked) window.studyDock.reveal(area);
+  else {
+    if (workspace.classList.contains("dashboard-focus")) $("dashboard-focus").click();
+    if (area === "calendar") setDrawerCollapsed(true);
+    setSidePanelVisible(area, true);
+  }
+  if (panel.parentElement !== parent) {
+    if (panel.open) panel.close();
+    parent.append(panel);
+  }
+  panel.classList.toggle("calendar-inline", inline);
+  showCalendarArea(area);
+  openPanel("calendar-dialog");
+  syncSideNavigation();
+  try {
+    calendarError();
+    if (connected) await refreshCalendar();
+  } catch (error) {
+    calendarError(error);
+  }
+}
+for (const area of Object.keys(dashboardCalendarCards)) {
+  $(area).addEventListener("click", () => {
+    if (window.studyDock?.active) {
+      window.studyDock.togglePanel(area);
       return;
     }
-    showCalendarArea(area);
-    openPanel("calendar-dialog");
-    try {
-      calendarError();
-      await refreshCalendar();
-    } catch (error) {
-      calendarError(error);
+    if (workspace.classList.contains("dashboard-focus")) {
+      $("dashboard-focus").click();
+      setSidePanelVisible(area, true);
+      return;
     }
+    if (!workspace.classList.contains("courses-collapsed") && (area === "calendar" || (area === "chronogram" && window.innerWidth <= 1100))) {
+      setDrawerCollapsed(true);
+      setSidePanelVisible(area, true);
+      return;
+    }
+    setSidePanelVisible(area, !sidePanelVisible(area));
   });
 }
 $("calendar-dialog").addEventListener("close", () => {
+  if ($("calendar-dialog").open) return;
   closePlanner();
-  for (const id of ["calendar", "chronogram"]) $(id).setAttribute("aria-pressed", "false");
+  syncSideNavigation();
 });
 for (const [id, offset] of [["month-back", -1], ["month-forward", 1]]) {
   $(id).addEventListener("click", () => {

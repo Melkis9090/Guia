@@ -67,7 +67,7 @@ function persist(data) {
   const request = { document: reading.id, page, ...data };
   const id = reading.id;
   pending = pending.catch(() => {}).then(() => call("pdf_save", request)).catch((error) => {
-    if (reading?.id === id) message("Não foi possível salvar: " + error, true);
+    if (reading?.id === id) message((localStorage.getItem("guia-settings-language") === "en" ? "Could not save: " : "Não foi possível salvar: ") + error, true);
     else status(error, true);
   });
   return pending;
@@ -103,7 +103,6 @@ async function closeReader() {
 }
 
 async function openReader(selection) {
-  player.pause();
   await closeReader();
   const current = ++generation;
   panel.hidden = false;
@@ -138,7 +137,7 @@ async function openReader(selection) {
     noteReadingInput();
     await renderPage(true);
   } catch (error) {
-    if (current === generation) message("Não foi possível abrir este PDF: " + (error.message || error), true);
+    if (current === generation) message((localStorage.getItem("guia-settings-language") === "en" ? "Could not open this PDF: " : "Não foi possível abrir este PDF: ") + (error.message || error), true);
   }
 }
 
@@ -169,14 +168,14 @@ async function renderPage(resetScroll = false) {
     pageCanvas.getContext("2d").drawImage(frame, 0, 0);
     paintedPage = page;
     recordPdf();
-    pageCanvas.setAttribute("aria-label", "Página " + page + " do documento");
+    pageCanvas.setAttribute("aria-label", (localStorage.getItem("guia-settings-language") === "en" ? "Document page " : "Página ") + page + (localStorage.getItem("guia-settings-language") === "en" ? "" : " do documento"));
     if (resetScroll) scroll.scrollTo(0, 0);
     message();
     paintMarks();
     renderNotes();
     controls();
   } catch (error) {
-    if (current === renderVersion) message("Não foi possível renderizar a página: " + (error.message || error), true);
+    if (current === renderVersion) message((localStorage.getItem("guia-settings-language") === "en" ? "Could not render page: " : "Não foi possível renderizar a página: ") + (error.message || error), true);
   }
 }
 
@@ -340,10 +339,10 @@ for (const [id, delta] of [["pdf-zoom-out", -.25], ["pdf-zoom-in", .25]]) {
   });
 }
 let resizeTimer;
-window.addEventListener("resize", () => {
+new ResizeObserver(() => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => { if (!panel.hidden) renderPage(); }, 100);
-});
+}).observe(scroll);
 window.addEventListener("open-course-pdf", (event) => openReader(event.detail));
 
 window.addEventListener("close-course-pdf", closeReader);

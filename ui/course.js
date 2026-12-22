@@ -94,6 +94,7 @@ player.addEventListener("loadedmetadata", () => {
   if (!playerVideo) return;
   if (Number.isFinite(player.duration) && player.duration > 0) {
     localStorage.setItem(durationKey(playerVideo), String(Math.ceil(player.duration)));
+    refreshLessonProgress(playerVideo);
   }
   if (pendingReviewSeek?.id === playerVideo.id) {
     player.currentTime = Math.min(pendingReviewSeek.seconds, player.duration || pendingReviewSeek.seconds);
@@ -102,28 +103,86 @@ player.addEventListener("loadedmetadata", () => {
 });
 
 function contentMessage(id, text) {
-  const message = document.createElement("p");
-  message.textContent = text;
-  $(id).replaceChildren(message);
+  const isEmpty = text === "Ainda não há materiais. Use Adicionar arquivos para incluir um PDF, slides ou exercícios.";
+  const needsLesson = text === "Escolha uma aula para visualizar seus materiais.";
+  if (id === "materials-list" && (isEmpty || needsLesson)) {
+    const message = document.createElement("div"); message.className = "material-empty";
+    const heading = document.createElement("strong"); heading.textContent = isEmpty ? "Nenhum arquivo nesta pasta" : "Selecione uma aula";
+    const help = document.createElement("p"); help.textContent = isEmpty ? "Adicione PDFs, slides ou outros arquivos de estudo." : "Escolha uma aula para ver e organizar seus materiais.";
+    message.append(icon(isEmpty ? "folder" : "library"), heading, help); $(id).replaceChildren(message); return;
+  }
+  const message = document.createElement("p"); message.className = "material-message";
+  message.textContent = text; $(id).replaceChildren(message);
 }
 
 let materialsLesson = null;
 let materialFolder = "";
+let materialImportBusy = false;
 let materialFolders = [];
 let movingMaterial = null;
 let renameSelection = null;
+let removalSelection = null;
+let lastRemoval = null;
 
 function materialsFeedback(text) {
   $("materials-feedback").textContent = text;
   $("materials-feedback").hidden = !text;
 }
 
+function openLessonMaterial(id, path) {
+  if (path.toLowerCase().endsWith(".pdf")) {
+    window.dispatchEvent(new CustomEvent("open-course-pdf", { detail: { id, name: path } }));
+  } else {
+    call("materials", { id, name: path }).catch((error) => status(error, true));
+  }
+}
+
+function showMaterialPreview(id, catalog) {
+  if (activeVideo?.id !== id) return;
+  const files = catalog.files || [];
+  $("material-tab-count").textContent = files.length ? `(${files.length})` : "";
+  $("lesson-material-preview").hidden = !files.length;
+  const rows = files.map((path) => {
+    const name = path.split("/").at(-1);
+    const row = document.createElement("div");
+    row.className = "material-preview-row";
+    const item = button(name, name.toLowerCase().endsWith(".pdf") ? "file-pdf" : "note");
+    item.className = "item";
+    item.append(document.createTextNode(name));
+    item.addEventListener("click", () => openLessonMaterial(id, path));
+    const tag = document.createElement("span");
+    tag.className = "material-location";
+    tag.textContent = "Pasta da aula";
+    row.append(item, tag);
+    return row;
+  });
+  $("material-preview-list").replaceChildren(...rows);
+}
+
+async function refreshMaterialPreview(video) {
+  $("lesson-material-preview").hidden = true;
+  $("material-preview-list").replaceChildren();
+  $("material-tab-count").textContent = "";
+  if (!video) return;
+  try {
+    const catalog = await call("material_catalog", { id: video.id, folder: "" });
+    showMaterialPreview(video.id, catalog);
+  } catch (error) {
+    if (activeVideo?.id === video.id) $("lesson-material-preview").hidden = true;
+  }
+}
+
+$("material-preview-manage").addEventListener("click", () => $("materials").click());
+
 async function loadMaterials() {
   const { id } = materialsLesson;
-  const catalog = await call("material_catalog", { id, folder: materialFolder });
+  const folder = materialFolder;
+  const catalog = await call("material_catalog", { id, folder });
+  if (materialsLesson?.id !== id || materialFolder !== folder) return;
+  if (!folder) showMaterialPreview(id, catalog);
   const { files, folders: categories } = catalog;
   materialFolders = categories;
-  $("material-category").replaceChildren(new Option("Pasta da aula", ""), ...categories.map((name) => new Option(name, name)));
+  $("material-category").replaceChildren(new Option(uiText("Pasta da aula", "Lesson folder"), ""), ...categories.map((name) => new Option(name, name)));
   $("material-category").value = materialFolder;
   if (!files.length) {
     contentMessage("materials-list", "Ainda não há materiais. Use Adicionar arquivos para incluir um PDF, slides ou exercícios.");
@@ -135,60 +194,81 @@ async function loadMaterials() {
     row.className = "material-row";
     const item = button(name, "note");
     item.className = "item";
-    item.append(document.createTextNode(name));
+    const fileName = document.createElement("span"); fileName.className = "material-file-name"; fileName.textContent = name; item.append(fileName);
     item.addEventListener("click", () => {
-      if (name.toLowerCase().endsWith(".pdf")) {
-        $("materials-dialog").close();
-        window.dispatchEvent(new CustomEvent("open-course-pdf", { detail: { id, name: path } }));
-      } else {
-        call("materials", { id, name: path }).catch((error) => materialsFeedback(error));
-      }
+      openLessonMaterial(id, path);
     });
-    const rename = button("Renomear " + name, "edit");
+    const rename = button(uiText("Renomear ", "Rename ") + name, "edit");
     rename.className = "icon-button";
     rename.addEventListener("click", () => openRename("material", id, path));
-    const move = button("Mover " + name, "folder");
+    const move = button(uiText("Mover ", "Move ") + name, "folder");
     move.className = "icon-button";
     move.disabled = !materialFolders.length;
     move.addEventListener("click", () => openMaterialOrganizer(path));
-    row.append(item, move, rename);
+    const remove = button(uiText("Remover ", "Remove ") + name, "remove");
+    remove.className = "icon-button material-remove";
+    remove.addEventListener("click", () => {
+      removalSelection = {id, name: path};
+      $("material-remove-name").textContent = name;
+      $("material-remove-error").hidden = true;
+      openPanel("material-remove-dialog");
+    });
+    row.append(item, move, rename, remove);
     return row;
   }));
 }
 
-$("materials").addEventListener("click", async () => {
-  if (!activeVideo) return;
-  materialsLesson = activeVideo;
+async function refreshMaterialPanel(video, reveal = true) {
+  materialsLesson = video || null;
   materialFolder = "";
-  $("materials-location").textContent = activeVideo.path.split(/[\\/]/).at(-2) || "";
+  $("materials-location").textContent = video?.name || "Nenhuma aula selecionada";
+  $("materials-location").title = video?.path || "";
+  $("material-undo").hidden = !lastRemoval || lastRemoval.id !== video?.id;
   materialsFeedback("");
   $("materials-list").replaceChildren();
-  openPanel("materials-dialog");
+  $("material-import").disabled = !video || materialImportBusy;
+  $("material-new-folder").disabled = $("material-category").disabled = !video;
+  if (!video) {
+    contentMessage("materials-list", "Escolha uma aula para visualizar seus materiais.");
+    return;
+  }
+  if (reveal) {
+    setDrawerCollapsed(false);
+    switchDrawer("materials");
+  }
   try {
     await loadMaterials();
   } catch (error) {
-    contentMessage("materials-list", String(error));
+    if (materialsLesson?.id === video.id) contentMessage("materials-list", String(error));
   }
-});
+}
+
+$("materials").addEventListener("click", () => refreshMaterialPanel(activeVideo));
 
 $("material-import").addEventListener("click", async () => {
-  if (!materialsLesson) return;
+  if (!materialsLesson || materialImportBusy) return;
+  const lessonId = materialsLesson.id, targetFolder = materialFolder;
+  materialImportBusy = true;
   $("material-import").disabled = true;
   try {
     const paths = await tauri.core.invoke("plugin:dialog|open", {
-      options: { multiple: true, title: "Adicionar materiais à pasta da aula",
+      options: { multiple: true, title: uiText("Adicionar materiais à pasta da aula", "Add materials to lesson folder"),
         filters: [{ name: "Materiais de estudo", extensions: ["pdf", "ppt", "pptx", "doc", "docx", "txt", "md",
           "odt", "odp", "xlsx", "csv", "ipynb"] }] },
     });
     if (!paths?.length) return;
-    const result = await call("material_import", { id: materialsLesson.id, paths, folder: materialFolder });
-    await loadMaterials();
-    const ignored = result.skipped.length ? " Ignorados: " + result.skipped.join(", ") + "." : "";
-    materialsFeedback(`${result.imported.length} arquivo(s) adicionado(s).${ignored}`);
+    const result = await call("material_import", { id: lessonId, paths, folder: targetFolder });
+    if (materialsLesson?.id === lessonId && materialFolder === targetFolder) {
+      await loadMaterials();
+      const ignored = result.skipped.length ? uiText(" Ignorados: ", " Skipped: ") + result.skipped.join(", ") + "." : "";
+      materialsFeedback(`${result.imported.length} ${uiText("arquivo(s) adicionado(s).", "file(s) added.")}${ignored}`);
+    }
   } catch (error) {
-    materialsFeedback(error);
+    if (materialsLesson?.id === lessonId) materialsFeedback(error);
+    else status(error, true);
   } finally {
-    $("material-import").disabled = false;
+    materialImportBusy = false;
+    $("material-import").disabled = !materialsLesson;
   }
 });
 
@@ -196,6 +276,50 @@ $("material-category").addEventListener("change", () => {
   materialFolder = $("material-category").value;
   materialsFeedback("");
   loadMaterials().catch((error) => materialsFeedback(error));
+});
+
+$("material-remove-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!removalSelection) return;
+  const selection = removalSelection;
+  $("material-remove-confirm").disabled = true;
+  try {
+    const recent = JSON.parse(localStorage.getItem("last-pdf") || "null");
+    if (recent?.id === selection.id && recent.name === selection.name) {
+      window.dispatchEvent(new Event("close-course-pdf"));
+      localStorage.removeItem("last-pdf");
+    }
+    const removed = await call("material_remove", selection);
+    lastRemoval = { id: selection.id, ...removed, recent: recent?.id === selection.id && recent.name === selection.name ? recent : null };
+    $("material-remove-dialog").close();
+    if (materialsLesson?.id === selection.id) await loadMaterials();
+    if (activeVideo?.id === selection.id) await refreshMaterialPreview(activeVideo);
+    materialsFeedback("Material removido.");
+    $("material-undo").hidden = false;
+  } catch (error) {
+    $("material-remove-error").textContent = String(error);
+    $("material-remove-error").hidden = false;
+  } finally {
+    $("material-remove-confirm").disabled = false;
+  }
+});
+$("material-undo").addEventListener("click", async () => {
+  if (!lastRemoval) return;
+  const removal = lastRemoval;
+  $("material-undo").disabled = true;
+  try {
+    await call("material_restore", {id: removal.id, name: removal.name, token: removal.token});
+    if (removal.recent && !localStorage.getItem("last-pdf")) localStorage.setItem("last-pdf", JSON.stringify(removal.recent));
+    lastRemoval = null;
+    $("material-undo").hidden = true;
+    if (materialsLesson?.id === removal.id) await loadMaterials();
+    if (activeVideo?.id === removal.id) await refreshMaterialPreview(activeVideo);
+    materialsFeedback("Material restaurado.");
+  } catch (error) {
+    materialsFeedback(String(error));
+  } finally {
+    $("material-undo").disabled = false;
+  }
 });
 
 function openMaterialOrganizer(path = null) {
@@ -206,7 +330,7 @@ function openMaterialOrganizer(path = null) {
   $("new-material-folder").value = "";
   $("move-material-field").hidden = !path;
   $("move-material-folder").replaceChildren(
-    new Option("Pasta da aula", ""), ...materialFolders.map((name) => new Option(name, name))
+    new Option(uiText("Pasta da aula", "Lesson folder"), ""), ...materialFolders.map((name) => new Option(name, name))
   );
   $("move-material-folder").value = materialFolder;
   $("material-organize-error").hidden = true;
@@ -263,10 +387,12 @@ $("rename-video").addEventListener("click", () => {
 
 function migrateRecent(result, selection) {
   for (const [old, next] of Object.entries(result.videos)) {
-    const position = localStorage.getItem("position:" + old);
-    if (position !== null && old !== next) {
-      localStorage.setItem("position:" + next, position);
-      localStorage.removeItem("position:" + old);
+    if (old === next) continue;
+    for (const prefix of ["position:", "watch-progress:"]) {
+      const value = localStorage.getItem(prefix + old);
+      if (value === null) continue;
+      localStorage.setItem(prefix + next, value);
+      localStorage.removeItem(prefix + old);
     }
   }
   for (const key of ["last-study", "last-pdf"]) {
@@ -315,58 +441,117 @@ $("rename-form").addEventListener("submit", async (event) => {
   }
 });
 
-async function queueReview(video, seconds = -1) {
-  if (!video) return;
+let reviewItems = [];
+let reviewRequest = 0;
+function reviewFeedback(message = "", error = false) {
+  $("review-feedback").textContent = message;
+  $("review-feedback").hidden = !message;
+  $("review-feedback").classList.toggle("error", error);
+}
+function syncReviewControls() {
+  $("review-add-lesson").disabled = !activeVideo || !connected;
+  $("queue-lesson").disabled = !activeVideo || !connected || player.readyState < 1;
+  $("review-current").textContent = activeVideo ? activeVideo.name : "Selecione uma aula para adicioná-la à revisão.";
+}
+function showReviewPanel() {
+  setDrawerCollapsed(false);
+  switchDrawer("review");
+  syncReviewControls();
+}
+async function queueReview(video, seconds = -1, reveal = false) {
+  if (!video || !connected) return;
+  if (reveal) showReviewPanel();
   try {
     await call("review", { id: video.id, seconds, enabled: true });
-    status(seconds < 0 ? "Aula adicionada à revisão." : "Trecho adicionado à revisão.");
+    await renderReview();
+    const message = seconds < 0 ? uiText("Aula adicionada à revisão.", "Lesson added to review.") : uiText(`Trecho ${formatPosition(seconds)} salvo para revisão.`, `Clip ${formatPosition(seconds)} saved for review.`);
+    reviewFeedback(message);
+    if (workspace.dataset.tab !== "review") status(message);
   } catch (error) {
-    status(error, true);
+    reviewFeedback(String(error), true);
+    if (workspace.dataset.tab !== "review") status(error, true);
   }
 }
-
-async function renderReview() {
-  const queue = await call("review_list");
-  if (!queue.length) {
-    contentMessage("review-list", "Nenhuma aula ou trecho na fila.");
+function renderReviewItems() {
+  $("review-count").textContent = reviewItems.length ? `(${reviewItems.length})` : "";
+  if (!reviewItems.length) {
+    const empty = document.createElement("div");
+    empty.className = "review-empty";
+    const title = document.createElement("strong");
+    title.textContent = uiText("Nenhuma revisão pendente", "No reviews pending");
+    const text = document.createElement("p");
+    text.textContent = uiText("Adicione uma aula inteira aqui ou marque um trecho no vídeo durante o estudo.", "Add a whole lesson here or mark a clip while studying.");
+    empty.append(icon("review"), title, text);
+    $("review-list").replaceChildren(empty);
     return;
   }
-  $("review-list").replaceChildren(...queue.map((entry) => {
-    const row = document.createElement("div");
-    row.className = "lesson-row";
-    const title = entry.seconds < 0 ? entry.name : `${formatPosition(entry.seconds)} · ${entry.name}`;
-    const item = button(title, "play");
-    item.className = "item";
-    item.append(document.createTextNode(title));
+  $("review-list").replaceChildren(...reviewItems.map((entry) => {
+    const row = document.createElement("article");
+    row.className = "review-item";
+    const item = button(uiText("Reproduzir ", "Play ") + entry.name, "play");
+    item.className = "review-play";
+    const detail = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = entry.name;
+    const kind = document.createElement("small");
+    kind.textContent = entry.seconds < 0 ? uiText("Aula inteira", "Whole lesson") : `${uiText("Trecho", "Clip")} • ${formatPosition(entry.seconds)}`;
+    detail.append(name, kind);
+    item.append(detail);
     item.addEventListener("click", () => {
-      $("review-dialog").close();
-      jumpToLesson(videos.find((video) => video.id === entry.video), null, entry.seconds);
+      const video = videos.find((video) => video.id === entry.video);
+      if (!video) { reviewFeedback("A aula não está disponível na biblioteca.", true); return; }
+      jumpToLesson(video, null, Math.max(0, entry.seconds));
+      player.play().catch(() => {});
+      reviewFeedback(entry.seconds < 0 ? "Revisando aula inteira." : `Revisando trecho de ${formatPosition(entry.seconds)}.`);
     });
-    const complete = button("Concluir revisão", "check");
-    complete.className = "icon-button";
-    complete.addEventListener("click", async () => {
+    const actions = document.createElement("div"); actions.className = "review-item-actions";
+    const complete = button(uiText("Concluir revisão de ", "Complete review of ") + entry.name, "check");
+    complete.className = "review-complete";
+    const completeLabel = document.createElement("span"); completeLabel.textContent = uiText("Concluir", "Complete"); complete.append(completeLabel);
+    const remove = button(uiText("Remover da revisão: ", "Remove from review: ") + entry.name, "remove");
+    remove.className = "icon-button review-remove";
+    async function removeFromQueue(completed) {
+      complete.disabled = true; remove.disabled = true;
       try {
         await call("review", { id: entry.video, seconds: entry.seconds, enabled: false });
         await renderReview();
+        reviewFeedback(completed ? uiText("Revisão concluída.", "Review completed.") : uiText("Removido da revisão.", "Removed from review."));
       } catch (error) {
-        complete.title = String(error);
+        complete.disabled = false; remove.disabled = false;
+        reviewFeedback(String(error), true);
       }
-    });
-    row.append(item, complete);
+    }
+    complete.addEventListener("click", () => removeFromQueue(true));
+    remove.addEventListener("click", () => removeFromQueue(false));
+    actions.append(complete, remove); row.append(item, actions);
     return row;
   }));
 }
-
-$("queue-lesson").addEventListener("click", () => queueReview(activeVideo));
+async function renderReview() {
+  syncReviewControls();
+  if (!connected) { renderReviewItems(); return; }
+  const request = ++reviewRequest;
+  const queue = await call("review_list");
+  if (request !== reviewRequest) return;
+  reviewItems = queue;
+  renderReviewItems();
+}
+$("review-add-lesson").addEventListener("click", () => queueReview(activeVideo));
+$("queue-lesson").addEventListener("click", () => queueReview(activeVideo, Math.floor(player.currentTime || 0), true));
 $("reviews").addEventListener("click", async () => {
-  try {
-    await renderReview();
-    openPanel("review-dialog");
-  } catch (error) {
-    status(error, true);
+  if (window.studyDock.active) {
+    window.studyDock.togglePanel("review");
+    return;
   }
+  if (!window.studyDock.active && workspace.dataset.tab === "review" && !workspace.classList.contains("courses-collapsed")) {
+    setDrawerCollapsed(true);
+    return;
+  }
+  showReviewPanel();
+  reviewFeedback();
+  try { await renderReview(); }
+  catch (error) { reviewFeedback(String(error), true); }
 });
-
 function renderLessonAgenda(day) {
   const lessons = (study.lessons || []).filter((lesson) => lesson.day === day);
   const list = $("lesson-list");
@@ -374,7 +559,7 @@ function renderLessonAgenda(day) {
   if (!lessons.length) return;
   const label = document.createElement("p");
   const minutes = Math.ceil(lessons.reduce((sum, lesson) => sum + lesson.seconds, 0) / 60);
-  label.textContent = `${lessons.length} aula(s) · ${minutes} min`;
+  label.textContent = `${lessons.length} ${uiText("aula(s)", "lesson(s)")} · ${minutes} min`;
   list.append(label);
   for (const lesson of lessons) {
     const row = document.createElement("div");
@@ -453,7 +638,7 @@ $("planner-open").addEventListener("click", () => {
     closePlanner();
     return;
   }
-  $("planner-course").replaceChildren(new Option("Selecione um curso", ""), ...folders.map((folder) => new Option(folderLabel(folder.id), folder.id)));
+  $("planner-course").replaceChildren(new Option(uiText("Selecione um curso", "Select a course"), ""), ...folders.map((folder) => new Option(folderLabel(folder.id), folder.id)));
   $("planner-course").value = $("plan-folder").value || activeFolder;
   const today = dayKey(new Date());
   $("planner-date").min = today;
@@ -518,7 +703,7 @@ $("planner-form").addEventListener("submit", async (event) => {
       const batch = todo.slice(startIndex, startIndex + 6);
       const lengths = await Promise.all(batch.map(detectDuration));
       batch.forEach((video, index) => entries.push({ video: video.id, seconds: lengths[index] || fallback, estimated: !lengths[index] }));
-      $("planner-status").textContent = `Aulas analisadas: ${entries.length} / ${todo.length}`;
+      $("planner-status").textContent = `${uiText("Aulas analisadas", "Lessons analyzed")}: ${entries.length} / ${todo.length}`;
     }
     if (id !== plannerRun) return;
     const items = scheduleLessons(entries, start, days, budget, occupied);
