@@ -57,7 +57,9 @@ O aplicativo inclui o Artplayer para reprodução de vídeos e o PDF.js para lei
 2. O Guia examina também as subpastas e organiza os vídeos por módulos. A pasta original não é alterada.
 3. Escolha uma aula para abrir o player integrado. Use os controles para navegar, ajustar a velocidade, marcar como vista ou abrir o vídeo no aplicativo padrão do sistema.
 4. Use **Continuar estudando** para retomar a aula mais recente ou encontrar a próxima aula pendente.
-5. Escreva anotações abaixo do player. Elas são salvas enquanto você digita.
+5. Abra **Anotações** na barra lateral para escrever enquanto assiste. Elas são salvas enquanto você digita.
+
+O layout padrão organiza os painéis ao redor do vídeo. No menu **Layout**, o modo livre permite mover e ajustar os cards. Em **Configurações**, escolha idioma, tema, cores e fonte. O botão **Foco** fica no card de vídeo.
 
 Formatos de vídeo reconhecidos incluem MP4, MKV, WebM, MOV, AVI, M4V, WMV, MPEG, MPG, FLV, TS, M2TS, 3GP e OGV. A reprodução integrada depende dos codecs disponíveis no WebView2 (Windows) ou WebKitGTK (Linux). Se um vídeo não tocar, use **Abrir no player externo**. No Linux, a abertura externa usa `xdg-open` e os aplicativos padrão configurados no ambiente gráfico.
 
@@ -81,13 +83,14 @@ O botão **Continuar estudando** usa a última aula reproduzida e a pasta associ
 
 - As anotações pertencem à aula e ficam no banco local. O botão de relógio insere o tempo atual do vídeo nas anotações.
 - Use **Exportar** para salvar anotações em Markdown. A exportação de curso cria um índice e arquivos Markdown por aula.
+- A biblioteca de anotações reúne as notas de diferentes aulas e permite exportá-las juntas; o editor também permite inserir imagens.
 - **Fila de revisão** permite guardar aulas ou trechos para rever.
 - Em **Materiais da aula**, adicione PDFs, slides e outros documentos aceitos. Os arquivos importados são copiados para a pasta da aula; a cópia original que você selecionou não é removida.
 - PDFs podem ser lidos ao lado do vídeo. A página atual e as marcações (destaques, desenhos e notas) são salvas para cada arquivo e página.
 
 ### Planejamento e histórico
 
-No calendário, selecione uma data para agendar cursos e criar tarefas de estudo. **Distribuir aulas** monta um cronograma com base nos dias da semana, no tempo disponível e na duração estimada das aulas.
+No cronograma, selecione uma data para criar tarefas e agendar cursos. **Distribuir aulas** monta um cronograma com base nos dias da semana, no tempo disponível e na duração estimada das aulas. O calendário mostra a atividade registrada em cada dia.
 
 O histórico distingue aulas marcadas como vistas de tempo efetivamente estudado. O gráfico semanal registra o tempo reproduzido no player integrado e o tempo de leitura de PDFs. A reprodução em um player externo não fornece ao Guia a posição nem a duração assistida.
 

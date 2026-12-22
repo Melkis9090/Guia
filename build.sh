@@ -15,6 +15,6 @@ cargo build --locked --release --features custom-protocol \
   --manifest-path src-tauri/Cargo.toml
 
 mkdir -p dist
-cp src-tauri/target/release/caderno-videos dist/guia
+cp "${CARGO_TARGET_DIR:-src-tauri/target}/release/caderno-videos" dist/guia
 cp build/worker/guia-biblioteca dist/guia-biblioteca
 chmod +x dist/guia dist/guia-biblioteca
