@@ -14,3 +14,6 @@ venv/
 *.db
 *.db-shm
 *.db-wal
+
+# Generated Tauri schemas
+/src-tauri/gen/
